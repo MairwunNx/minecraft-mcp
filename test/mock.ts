@@ -24,6 +24,8 @@ export interface Answer {
   body?: unknown;
   raw?: Buffer;
   headers?: Record<string, string>;
+  /** Closes the connection without an answer, as a server that just went down. */
+  drop?: boolean;
 }
 
 /** An answer, or a promise of one for a call WorldAPI takes its time over. */
@@ -116,7 +118,11 @@ export class MockWorldApi {
         // Kept out of toEqual's sight: most tests compare the rest.
         Object.defineProperty(seen, "headers", { value: request.headers, enumerable: false });
         this.seen.push(seen);
-        const { status, body, raw, headers } = await this.reply(seen);
+        const { status, body, raw, headers, drop } = await this.reply(seen);
+        if (drop) {
+          request.socket.destroy();
+          return;
+        }
         if (raw) {
           response.writeHead(status, { "Content-Type": "application/octet-stream", ...headers });
           response.end(raw);
