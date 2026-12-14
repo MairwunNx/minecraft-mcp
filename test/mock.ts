@@ -14,7 +14,13 @@ export interface Seen {
   body: unknown;
 }
 
-export type Reply = (seen: Seen) => { status: number; body?: unknown };
+/** `raw` sends bytes as they are, with `headers`, instead of JSON. */
+export type Reply = (seen: Seen) => {
+  status: number;
+  body?: unknown;
+  raw?: Buffer;
+  headers?: Record<string, string>;
+};
 
 /** The server end of one WebSocket: just enough framing for JSON messages. */
 export class MockSocket {
@@ -98,7 +104,12 @@ export class MockWorldApi {
           body: text ? JSON.parse(text) : undefined,
         };
         this.seen.push(seen);
-        const { status, body } = this.reply(seen);
+        const { status, body, raw, headers } = this.reply(seen);
+        if (raw) {
+          response.writeHead(status, { "Content-Type": "application/octet-stream", ...headers });
+          response.end(raw);
+          return;
+        }
         response.writeHead(status, { "Content-Type": "application/json" });
         response.end(body === undefined ? undefined : JSON.stringify(body));
       });

@@ -30,6 +30,8 @@ Environment:
   WORLDAPI_PLAYER     Your player name: “me” means this player, and tools that
                       take a player use it when the agent leaves one out
   MCP_HTTP_TOKEN      With --http, clients must send it as a bearer token
+  MCP_FILES_DIR       The folder read_file's saveTo downloads into; with --http,
+                      saveTo is off without it
 `;
 
 // stdout belongs to the MCP protocol on stdio, so everything else goes to stderr.
@@ -49,6 +51,7 @@ async function main(): Promise<void> {
   if (values.version) return void process.stdout.write(`${VERSION}\n`);
 
   const config = configFromEnv();
+  config.http = values.http;
   // Without WORLDAPI_URL the game may not run yet: then the tools are a local world's, whose token is the admin group.
   const waiting = config.local !== undefined && findLocalWorld(config.local.folder) === undefined;
   const [scopes, found] = waiting

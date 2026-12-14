@@ -44,6 +44,12 @@
           "format": "string"
         },
         {
+          "name": "MCP_FILES_DIR",
+          "description": "The folder read_file's saveTo downloads into. Leave it out to let it write anywhere you can.",
+          "isRequired": false,
+          "format": "string"
+        },
+        {
           "name": "WORLDAPI_READ_ONLY",
           "description": "1 hides every tool that changes the server",
           "isRequired": false,

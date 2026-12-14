@@ -29,16 +29,59 @@ export const CALL_TIMEOUT_MS = 30_000;
 /** The timeout's message: the agent passes it on to the user as it is. */
 export const TIMEOUT_MESSAGE = "WorldAPI didn't answer within 30 seconds: the server may be busy or frozen.";
 
-/** Gives a request a deadline, keeping whatever signal it already had. */
-function withDeadline(request: Request, url: string, headers: Headers, timeoutMs: number): Request {
-  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]);
-  return new Request(url, {
-    method: request.method,
-    headers,
-    body: request.body,
-    signal,
-    duplex: "half",
-  } as RequestInit);
+/** Whether an error is the deadline running out, before the answer or in the middle of its body. */
+export const timedOut = (error: unknown) => (error as Error | undefined)?.name === "TimeoutError";
+
+/**
+ * Sends a request that fails once WorldAPI goes quiet for timeoutMs, keeping whatever signal it already had. The clock
+ * restarts with every chunk of the answer, so a download of gigabytes runs as long as bytes keep coming.
+ */
+async function withDeadline(
+  fetchImpl: typeof fetch,
+  request: Request,
+  url: string,
+  headers: Headers,
+  timeoutMs: number,
+): Promise<Response> {
+  const quiet = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => clearTimeout(timer);
+  const arm = () => {
+    stop();
+    timer = setTimeout(() => quiet.abort(new DOMException(TIMEOUT_MESSAGE, "TimeoutError")), timeoutMs);
+    // A body nobody reads to the end must not keep the process alive.
+    timer.unref?.();
+  };
+  arm();
+  const signal = AbortSignal.any([request.signal, quiet.signal]);
+  let response: Response;
+  try {
+    response = await fetchImpl(
+      new Request(url, { method: request.method, headers, body: request.body, signal, duplex: "half" } as RequestInit),
+    );
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  if (!response.body) {
+    stop();
+    return response;
+  }
+  arm();
+  const body = response.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      start(controller) {
+        // The body fails too, whatever fetch does with the aborted signal once the headers are in.
+        quiet.signal.addEventListener("abort", () => controller.error(quiet.signal.reason), { once: true });
+      },
+      transform(chunk, controller) {
+        arm();
+        controller.enqueue(chunk);
+      },
+      flush: stop,
+    }),
+  );
+  return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
 }
 
 /** Where calls go before a local config knows the world; each call swaps it for the open world's address. */
@@ -62,13 +105,13 @@ export function createWorldApi(
       const headers = new Headers(request.headers);
       // The token from the same file as the address: a second lookup could find another world.
       if (world.token) headers.set("Authorization", `Bearer ${world.token}`);
-      return fetchImpl(withDeadline(request, target, headers, timeoutMs));
+      return withDeadline(fetchImpl, request, target, headers, timeoutMs);
     };
     return createClient<paths>({ baseUrl: LOCAL_BASE, fetch: local });
   }
   const remote: typeof fetch = (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init);
-    return fetchImpl(withDeadline(request, request.url, new Headers(request.headers), timeoutMs));
+    return withDeadline(fetchImpl, request, request.url, new Headers(request.headers), timeoutMs);
   };
   return createClient<paths>({
     baseUrl: config.url,
@@ -93,7 +136,7 @@ export async function unwrap<T>(call: Promise<Outcome<T>>, token?: string): Prom
     outcome = await call;
   } catch (error) {
     if (error instanceof NoWorldError) throw new WorldApiError(0, "no_world", NO_WORLD);
-    if ((error as Error | undefined)?.name === "TimeoutError") throw new WorldApiError(0, "timeout", TIMEOUT_MESSAGE);
+    if (timedOut(error)) throw new WorldApiError(0, "timeout", TIMEOUT_MESSAGE);
     throw new WorldApiError(0, "unreachable", redact(`WorldAPI didn't answer: ${(error as Error).message}`, token));
   }
   const { data, error, response } = outcome;

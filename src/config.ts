@@ -1,3 +1,5 @@
+import { homedir } from "node:os";
+import { resolve } from "node:path";
 import { findLocalWorld, localFolder } from "./local.js";
 
 /** Settings from the environment. The token stays in memory and never reaches a log or a tool result. */
@@ -13,6 +15,21 @@ export interface Config {
    * player may leave it and open another. Undefined while none is open.
    */
   local?: { folder: string } | undefined;
+  /** MCP_FILES_DIR as an absolute path: where read_file's saveTo may write on this machine. */
+  filesDir?: string | undefined;
+  /** Served over HTTP: then saveTo writes only inside filesDir, and is off without it. */
+  http?: boolean;
+}
+
+/** A path on this machine as the user typed it: `~` is the home folder, a relative one starts at `base`. */
+export function localPath(path: string, base: string = process.cwd()): string {
+  const home = /^~(?=$|[/\\])/.test(path) ? homedir() + path.slice(1) : path;
+  return resolve(base, home);
+}
+
+function filesDir(env: NodeJS.ProcessEnv): string | undefined {
+  const dir = env.MCP_FILES_DIR?.trim();
+  return dir ? localPath(dir) : undefined;
 }
 
 /** Where a local config points while no world is open; calls then fail with a hint instead. */
@@ -35,6 +52,7 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): Config {
       readOnly: ["1", "true", "yes"].includes((env.WORLDAPI_READ_ONLY ?? "").toLowerCase()),
       player: env.WORLDAPI_PLAYER?.trim() || undefined,
       local: { folder },
+      filesDir: filesDir(env),
     };
   }
   let parsed: URL;
@@ -50,6 +68,7 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): Config {
     token: env.WORLDAPI_TOKEN?.trim() || undefined,
     readOnly: ["1", "true", "yes"].includes((env.WORLDAPI_READ_ONLY ?? "").toLowerCase()),
     player: env.WORLDAPI_PLAYER?.trim() || undefined,
+    filesDir: filesDir(env),
   };
 }
 

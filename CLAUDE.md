@@ -16,6 +16,7 @@ An MCP server that lets AI agents read and manage a Minecraft server through Wor
 | `src/server.ts` | Builds the MCP server: tools, resources, prompts |
 | `src/tool.ts` | Registers a tool with the WorldAPI permission it needs and MCP annotations. `untrusted` tools wrap game text, errors included, in a `<game-data>` fence |
 | `src/tools/` | One file per group: server, worlds, blocks, items, entities, players, stats, files, scripts, extensions, webhooks. `common.ts`: `segment` for path values (refuses `.` and `..`), and `each`, `parts`, `inOrder` for tools with several steps |
+| `src/download.ts` | `read_file`'s `saveTo`: local path rules (`MCP_FILES_DIR`, required over HTTP), `/files/download` streamed to disk, and zip unpacking through yauzl, guarded against zip slip and links |
 | `src/guides.ts` | Long how-tos a tool option or a resource hands out, kept out of the schemas |
 | `src/config.ts`, `src/local.ts` | Settings from the environment. Without `WORLDAPI_URL`, `url` and `token` are getters that read the singleplayer world open now from `~/.worldapi/local/<port>.json` (written by WorldAPI's mods), and `createWorldApi` rewrites every call to that world's address |
 | `src/scopes.ts` | WorldAPI's permissions: the WebSocket hello says which ones the token has, so only usable tools are listed. `Permissions` asks again every 5 minutes, after `invalid_token`, `token_required`, or `missing_scope`, and when the singleplayer world changes, and tools follow through `tools/list_changed` |

@@ -130,7 +130,7 @@ const NEXT: Record<string, string> = {
   shell_disabled:
     " Shell commands are off on this server. Only someone on the host turns them on, with shell.enabled: true in WorldAPI's config.yml and /worldapi reload: tell the user, and don't run the command another way.",
   binary_file:
-    " This file is binary, such as a jar, an image, or a world file: it has no lines to read or edit. Tell the user its size, or read a text file instead.",
+    " This file is binary, such as a jar, an image, or a world file: it has no lines to read or edit. read_file with saveTo downloads it as it is.",
   invalid_syntax:
     " The new content doesn't parse, so nothing was written. Fix the line the error names and write again.",
   file_exists: " Something is already at that path, and nothing was replaced. Ask the user before you replace it.",

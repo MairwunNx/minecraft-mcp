@@ -247,11 +247,13 @@ describe("read_file", () => {
 describe("WorldAPI's file and shell errors", () => {
   it("say what to do next, outside the fence", async () => {
     const { client } = await connect(api.url, OWNER);
-    const answer = async (code: string, message: string) => {
+    const answer = async (code: string, message: string, name = "read_file") => {
       api.reply = () => ({ status: 400, body: { error: { code, message } } });
-      return text(await client.callTool({ name: "read_file", arguments: { path: "plugins/Some.jar" } }));
+      const args = name === "edit_file" ? { path: "ops.json", content: "[]" } : { path: "plugins/Some.jar" };
+      return text(await client.callTool({ name, arguments: args }));
     };
-    const binary = await answer("binary_file", "plugins/Some.jar is binary (2 MiB)");
+    // read_file answers a binary file itself; a write still gets the error and the hint.
+    const binary = await answer("binary_file", "ops.json is a list the server keeps in memory", "edit_file");
     expect(binary).toMatch(/<\/game-data>\nThis file is binary/);
     for (const code of ["shell_disabled", "invalid_syntax", "file_exists", "too_large", "in_use"])
       expect((await answer(code, "x")).split("</game-data>\n")[1], code).toBeTruthy();
