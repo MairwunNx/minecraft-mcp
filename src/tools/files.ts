@@ -6,7 +6,7 @@ import { type Context, tool } from "../tool.js";
 import { fetchFile, type LocalFile, localFile, type Uploaded, uploadFile } from "../upload.js";
 
 const PATHS =
-  "Paths are relative to the server folder: `config/paper-global.yml`, `logs/latest.log`. Files under logs/ need logs:read, the rest files:read. WorldAPI's folder, hidden files, keys, databases, and jars stay hidden.";
+  "Paths are relative to the server folder: `config/paper-global.yml`, `logs/latest.log`. Files under logs/ need logs:read, the rest files:read. WorldAPI's folder and backups, links out of the server folder, and what its config.yml hides stay out of reach.";
 
 const WRITES =
   "WorldAPI keeps the old version in its backups and refuses a config that wouldn't parse. Logs and usercache.json can't be written. ops.json, whitelist.json, and banned-*.json go through the server. Programs, such as .sh or .bat, need host:execute.";
