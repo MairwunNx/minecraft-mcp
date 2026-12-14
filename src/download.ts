@@ -47,15 +47,19 @@ async function real(path: string): Promise<string> {
 }
 
 /**
- * Where saveTo may write. On stdio any path the process can reach, since it runs on the user's own machine,
- * relative ones from MCP_FILES_DIR or the working folder. Over HTTP only inside MCP_FILES_DIR, and with it set
- * nowhere else on stdio either.
+ * Where saveTo may write and manage_files' localPath may read. On stdio any path the process can reach, since it
+ * runs on the user's own machine, relative ones from MCP_FILES_DIR or the working folder. Over HTTP only inside
+ * MCP_FILES_DIR, and with it set nowhere else on stdio either. `field` names the argument in the errors.
  */
-export async function localTarget(config: Pick<Config, "filesDir" | "http">, wanted: string): Promise<string> {
+export async function localTarget(
+  config: Pick<Config, "filesDir" | "http">,
+  wanted: string,
+  field = "saveTo",
+): Promise<string> {
   const dir = config.filesDir;
   if (config.http && !dir)
     throw new Error(
-      "saveTo is off: over HTTP this MCP server writes only inside MCP_FILES_DIR, and that isn't set. Tell the user: MCP_FILES_DIR set to a folder on the MCP server's machine turns it on.",
+      `${field} is off: over HTTP this MCP server reads and writes local files only inside MCP_FILES_DIR, and that isn't set. Tell the user: MCP_FILES_DIR set to a folder on the MCP server's machine turns it on.`,
     );
   const target = localPath(wanted, dir);
   if (!dir) return target;
@@ -66,7 +70,7 @@ export async function localTarget(config: Pick<Config, "filesDir" | "http">, wan
     throw new Error(`MCP_FILES_DIR (${dir}) doesn't exist: tell the user to create it`);
   }
   const resolved = await real(target);
-  if (!inside(root, resolved)) throw new Error(`saveTo must be inside MCP_FILES_DIR (${root})`);
+  if (!inside(root, resolved)) throw new Error(`${field} must be inside MCP_FILES_DIR (${root})`);
   return resolved;
 }
 

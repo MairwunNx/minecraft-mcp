@@ -48,7 +48,7 @@ describe("tools follow the token's permissions", () => {
     const files = (await connect(api.url, ["files:read"])).tools;
     expect(files).toEqual(["setup_help", "list_files", "read_file"]);
     const writer = (await connect(api.url, ["files:read", "files:write"])).tools;
-    expect(writer).toEqual(["setup_help", "list_files", "read_file", "edit_file"]);
+    expect(writer).toEqual(["setup_help", "list_files", "read_file", "edit_file", "manage_files"]);
   });
 
   it("webhooks come with webhooks:manage, and setup_help with anything", async () => {
@@ -76,7 +76,7 @@ describe("tools follow the token's permissions", () => {
     expect(tools).not.toContain("edit_file");
     const all = (await connect(api.url, OWNER)).tools;
     expect(all).toEqual(expect.arrayContaining(["execute_java", "edit_file", "list_java_scripts"]));
-    expect(all.length).toBe(50);
+    expect(all.length).toBe(51);
     expect(all).not.toContain("get_audit_log");
     expect(all).not.toContain("force_load_chunk");
     expect(new Set(all).size).toBe(all.length);
@@ -121,6 +121,7 @@ describe("tools follow the token's permissions", () => {
     expect(byName.get_server_log).toMatchObject({ readOnlyHint: true });
     expect(byName.read_file).toMatchObject({ readOnlyHint: true });
     expect(byName.edit_file).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+    expect(byName.manage_files).toMatchObject({ readOnlyHint: false, destructiveHint: true });
     expect(byName.run_command).toMatchObject({ destructiveHint: true });
     // Health 0 and instant_damage kill, revoking takes back progress, and a plugin's delete takes something away.
     for (const name of ["set_player_property", "update_entity", "call_extension", "set_effects", "set_advancement"])
@@ -132,8 +133,8 @@ describe("tools follow the token's permissions", () => {
     const { tools } = await client.listTools();
     const json = tools.map((tool) => JSON.stringify(tool));
     expect(json.join("")).not.toContain("9007199254740991");
-    // 82 KB before the schemas were trimmed: a new tool or a long description shows up here.
-    expect(json.reduce((sum, text) => sum + text.length, 0)).toBeLessThan(64_000);
+    // 82 KB before the schemas were trimmed: a new tool or a long description shows up here. manage_files added 1.9 KB.
+    expect(json.reduce((sum, text) => sum + text.length, 0)).toBeLessThan(66_000);
   });
 
   it("resources and prompts are there", async () => {

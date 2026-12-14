@@ -3,6 +3,7 @@ import { type ErrorDetail, unwrap, WorldApiError } from "../client.js";
 import { download } from "../download.js";
 import type { components } from "../generated/worldapi.js";
 import { type Context, tool } from "../tool.js";
+import { fetchFile, type LocalFile, localFile, type Uploaded, uploadFile } from "../upload.js";
 
 const PATHS =
   "Paths are relative to the server folder: `config/paper-global.yml`, `logs/latest.log`. Files under logs/ need logs:read, the rest files:read. WorldAPI's folder, hidden files, keys, databases, and jars stay hidden.";
@@ -135,16 +136,20 @@ export function formatFile(file: components["schemas"]["FileContent"], grep: str
 
 type Written = components["schemas"]["FileWritten"];
 
-/** How the change takes effect, from WorldAPI's `apply`: nothing when the server already uses it. */
-function applyLine(written: Written): string | undefined {
-  const { apply } = written;
-  if (!apply) return written.note ? `Apply: ${written.note}` : undefined;
-  if (apply.how === "none") return undefined;
+/** How a change takes effect, from WorldAPI's `apply`: nothing when the server already uses it. */
+function applyText(apply: components["schemas"]["ApplyChange"] | null | undefined): string | undefined {
+  if (!apply || apply.how === "none") return undefined;
   const what =
     apply.how === "command" && apply.command
       ? `run "${apply.command}" with run_command`
       : "restart the server with restart_server";
   return `Apply: ${what}. ${apply.reason}`.trimEnd();
+}
+
+/** edit_file's Apply line: WorldAPI's note stands in when no rule knows the file. */
+function applyLine(written: Written): string | undefined {
+  if (!written.apply) return written.note ? `Apply: ${written.note}` : undefined;
+  return applyText(written.apply);
 }
 
 /** edit_file's answer as text: a header with the counts and the sha256, the diff as it is, then how to apply it. */
@@ -189,6 +194,103 @@ export function explain(detail: ErrorDetail): string {
   const closest = edit?.closest?.replace(/\n$/, "");
   if (closest && !message.includes(closest)) return `${message}\n${closest}`;
   return message;
+}
+
+type Done = components["schemas"]["FileOperationDone"];
+type Batch = components["schemas"]["FileOperationsDone"];
+
+/** One step of manage_files as the agent wrote it. */
+export interface Operation {
+  op: "move" | "copy" | "delete" | "mkdir" | "upload";
+  path: string;
+  to?: string | undefined;
+  overwrite?: boolean | undefined;
+  recursive?: boolean | undefined;
+  from?: { url?: string | undefined; localPath?: string | undefined; sha256?: string | undefined } | undefined;
+  extract?: boolean | undefined;
+}
+
+/** Which fields each step takes beyond op and path, and which it can't do without. */
+const FIELDS: Record<Operation["op"], { takes: (keyof Operation)[]; needs: (keyof Operation)[] }> = {
+  move: { takes: ["to", "overwrite"], needs: ["to"] },
+  copy: { takes: ["to", "overwrite"], needs: ["to"] },
+  delete: { takes: ["recursive"], needs: [] },
+  mkdir: { takes: [], needs: [] },
+  upload: { takes: ["from", "overwrite", "extract"], needs: ["from"] },
+};
+const OPTIONAL: (keyof Operation)[] = ["to", "overwrite", "recursive", "from", "extract"];
+
+/** What's wrong with a step before anything runs, or nothing. */
+export function misfit(operation: Operation): string | undefined {
+  const { takes, needs } = FIELDS[operation.op];
+  const extra = OPTIONAL.filter((key) => operation[key] !== undefined && !takes.includes(key));
+  if (extra.length) return `${operation.op} takes no ${extra.join(", ")}`;
+  const missing = needs.filter((key) => operation[key] === undefined);
+  if (missing.length) return `${operation.op} needs ${missing.join(", ")}`;
+  if (operation.op !== "upload") return undefined;
+  const { url, localPath, sha256 } = operation.from ?? {};
+  if ((url === undefined) === (localPath === undefined)) return "upload's from takes one of url or localPath";
+  if (sha256 !== undefined && localPath !== undefined)
+    return "sha256 goes with url: the sha256 of a localPath is read from the file";
+  return undefined;
+}
+
+/** A step as the answer names it: `move a → b`, `upload a ← url`. */
+export function label(operation: Pick<Operation, "op" | "path" | "from"> & { to?: string | null | undefined }): string {
+  const source = operation.from?.url ?? operation.from?.localPath;
+  if (operation.op === "upload") return `upload ${operation.path}${source ? ` ← ${source}` : ""}`;
+  return `${operation.op} ${operation.path}${operation.to ? ` → ${operation.to}` : ""}`;
+}
+
+const files = (value: number) => plural(value, "file", false);
+
+/** One line for a move, copy, delete, or mkdir that ran: WorldAPI's own note, and the size of a folder. */
+export function formatDone(done: Done): string {
+  const folder = done.folders > 0 && done.op !== "mkdir" ? ` ${files(done.files)}, ${size(done.bytes)}.` : "";
+  return `${label(done)}: ${done.note}${folder}`;
+}
+
+/** An upload's line: what WorldAPI did, the size and sha256 received, and for a text file its diff. */
+export function formatUploaded(uploaded: Uploaded, source: string): string {
+  const sizes = uploaded.extracted
+    ? `${size(uploaded.extracted.bytes)} from a ${size(uploaded.size)} zip`
+    : size(uploaded.size);
+  const line = `upload ${uploaded.path} ← ${uploaded.source?.url ?? source}: ${sizes}, sha256 ${uploaded.sha256}. ${uploaded.note}`;
+  const diff = uploaded.diff?.replace(/\n$/, "");
+  return [
+    line,
+    diff || undefined,
+    uploaded.diffTruncated ? "The diff stops at 8 KiB: read_file shows the rest." : undefined,
+    ...(uploaded.warnings ?? []).map((warning) => `Warning: ${warning}`),
+  ]
+    .filter((part) => part !== undefined)
+    .join("\n");
+}
+
+/** A failure as one line: WorldAPI's code and message, with the lines it's about for a config that wouldn't parse. */
+function failureText(error: unknown): string {
+  if (error instanceof WorldApiError) return `${error.code}: ${error.detail ? explain(error.detail) : error.message}`;
+  return `error: ${(error as Error).message ?? String(error)}`;
+}
+
+/** What manage_files did, step by step. */
+export interface Outcome {
+  ran: string[];
+  applies: string[];
+  failed?: { step: string; error: string } | undefined;
+  notRun?: string[] | undefined;
+}
+
+/** manage_files' answer: a line per step that ran, then what failed and what didn't run, then how to apply it. */
+export function formatOutcome(outcome: Outcome): string {
+  return [
+    ...outcome.ran,
+    outcome.failed ? `Failed: ${outcome.failed.step}: ${outcome.failed.error}` : undefined,
+    outcome.notRun?.length ? `Not run: ${outcome.notRun.join("; ")}` : undefined,
+    ...new Set(outcome.applies),
+  ]
+    .filter((line) => line !== undefined)
+    .join("\n");
 }
 
 export function fileTools(ctx: Context): void {
@@ -327,6 +429,128 @@ export function fileTools(ctx: Context): void {
           throw new WorldApiError(error.status, error.code, explain(error.detail), error.detail);
         throw error;
       }
+    },
+  });
+
+  tool(ctx, {
+    name: "manage_files",
+    // The answer names server files and can quote a text file's diff.
+    untrusted: true,
+    title: "Move, copy, delete, or upload files",
+    description: `Runs \`operations\` in order, stopping at the first failure. The answer is a line per step, what failed and didn't run, and an Apply line: the command or restart that makes it take effect. \`to\` is the new path itself (a rename is a move in the same folder), and its folder must exist: \`mkdir\` makes every folder on the way. \`delete\` takes a folder with \`recursive\`. \`upload\` puts a file at path: the server downloads \`from.url\` itself (a jar from Modrinth), \`from.localPath\` streams from this machine, and \`extract\` unpacks a zip into the folder path. Text goes through edit_file. A file in the way stays unless \`overwrite\`. Get the user's yes before you delete, replace, or install a jar. Deleted folders and binaries go for good, text to WorldAPI's backups. Jars need host:execute. The server folder, loaded worlds, and plugins/ or mods/ as a whole can't go.`,
+    scope: "files:write",
+    effect: "destructive",
+    input: {
+      operations: z
+        .array(
+          z.object({
+            op: z.enum(["move", "copy", "delete", "mkdir", "upload"]),
+            path: z.string().min(1).describe("On the server, relative to its folder"),
+            to: z.string().min(1).optional(),
+            overwrite: z.boolean().optional(),
+            recursive: z.boolean().optional(),
+            from: z
+              .object({
+                url: z.string().url().optional(),
+                localPath: z.string().min(1).optional(),
+                sha256: z
+                  .string()
+                  .regex(/^[0-9a-f]{64}$/)
+                  .optional()
+                  .describe("With url"),
+              })
+              .optional(),
+            extract: z.boolean().optional(),
+          }),
+        )
+        .min(1)
+        .max(50),
+    },
+    run: async ({ operations }, { signal }) => {
+      // Everything is checked before the first step, so a typo in the fifth doesn't leave four done.
+      for (const [index, operation] of operations.entries()) {
+        const wrong = misfit(operation);
+        if (wrong) throw new Error(`operations[${index}]: ${wrong}`);
+      }
+      const local = new Map<Operation, LocalFile>();
+      for (const operation of operations) {
+        const wanted = operation.from?.localPath;
+        if (wanted !== undefined) local.set(operation, await localFile(ctx.config, wanted, signal));
+      }
+
+      const outcome: Outcome = { ran: [], applies: [] };
+      const stop = (at: number, error: unknown) => {
+        // Nothing has changed yet, so the call fails as a whole, as inOrder does.
+        if (outcome.ran.length === 0) {
+          if (error instanceof WorldApiError && error.detail)
+            throw new WorldApiError(error.status, error.code, explain(error.detail), error.detail);
+          throw error;
+        }
+        outcome.failed = { step: label(operations[at] as Operation), error: failureText(error) };
+        outcome.notRun = operations.slice(at + 1).map(label);
+        return formatOutcome(outcome);
+      };
+      const applied = (apply: Done["apply"]) => {
+        const line = applyText(apply);
+        if (line) outcome.applies.push(line);
+      };
+
+      let at = 0;
+      while (at < operations.length) {
+        const operation = operations[at] as Operation;
+        if (operation.op === "upload") {
+          const target = { path: operation.path, overwrite: operation.overwrite, extract: operation.extract };
+          const file = local.get(operation);
+          try {
+            const uploaded = file
+              ? await uploadFile(api, file, target, signal, ctx.token)
+              : await fetchFile(
+                  api,
+                  { url: operation.from?.url ?? "", sha256: operation.from?.sha256 },
+                  target,
+                  signal,
+                  ctx.token,
+                );
+            outcome.ran.push(formatUploaded(uploaded, file?.path ?? operation.from?.url ?? ""));
+            applied(uploaded.apply);
+          } catch (error) {
+            return stop(at, error);
+          }
+          at++;
+          continue;
+        }
+        // Steps up to the next upload go as one call: WorldAPI runs them in order and stops where one fails.
+        let end = at;
+        while (end < operations.length && operations[end]?.op !== "upload") end++;
+        const batch = operations.slice(at, end).map(({ op, path, to, overwrite, recursive }) => ({
+          op: op as Done["op"],
+          path,
+          to,
+          overwrite,
+          recursive,
+        }));
+        let done: Batch;
+        try {
+          const answer = await unwrap(
+            api.POST("/files/operations", { body: { operations: batch }, signal }),
+            ctx.token,
+          );
+          if (!("ran" in answer)) throw new Error("WorldAPI answered the operations with nothing");
+          done = answer;
+        } catch (error) {
+          return stop(at, error);
+        }
+        for (const ran of done.ran) {
+          outcome.ran.push(formatDone(ran));
+          applied(ran.apply);
+        }
+        if (done.failed) {
+          const { error } = done.failed;
+          return stop(at + done.ran.length, new WorldApiError(done.failed.status, error.code, error.message, error));
+        }
+        at = end;
+      }
+      return formatOutcome(outcome);
     },
   });
 }

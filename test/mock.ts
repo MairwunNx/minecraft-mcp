@@ -12,6 +12,10 @@ export interface Seen {
   url: string;
   authorization: string | undefined;
   body: unknown;
+  /** A body that isn't JSON, such as an upload's bytes, and its Content-Length. */
+  raw?: Buffer;
+  length?: string | undefined;
+  headers?: Record<string, string | string[] | undefined>;
 }
 
 /** `raw` sends bytes as they are, with `headers`, instead of JSON. */
@@ -92,17 +96,22 @@ export class MockWorldApi {
 
   async start(): Promise<this> {
     this.server = createServer((request, response) => {
-      let text = "";
-      request.on("data", (chunk) => {
-        text += chunk;
+      const chunks: Buffer[] = [];
+      request.on("data", (chunk: Buffer) => {
+        chunks.push(chunk);
       });
       request.on("end", () => {
-        const seen = {
+        const bytes = Buffer.concat(chunks);
+        const json = !request.headers["content-type"]?.includes("octet-stream");
+        const seen: Seen = {
           method: request.method ?? "",
           url: request.url ?? "",
           authorization: request.headers.authorization,
-          body: text ? JSON.parse(text) : undefined,
+          body: json && bytes.length ? JSON.parse(bytes.toString()) : undefined,
+          ...(json ? {} : { raw: bytes, length: request.headers["content-length"] }),
         };
+        // Kept out of toEqual's sight: most tests compare the rest.
+        Object.defineProperty(seen, "headers", { value: request.headers, enumerable: false });
         this.seen.push(seen);
         const { status, body, raw, headers } = this.reply(seen);
         if (raw) {
