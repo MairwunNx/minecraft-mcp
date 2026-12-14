@@ -133,8 +133,8 @@ describe("tools follow the token's permissions", () => {
     const { tools } = await client.listTools();
     const json = tools.map((tool) => JSON.stringify(tool));
     expect(json.join("")).not.toContain("9007199254740991");
-    // 82 KB before the schemas were trimmed: a new tool or a long description shows up here. manage_files added 1.9 KB, run_shell 1 KB.
-    expect(json.reduce((sum, text) => sum + text.length, 0)).toBeLessThan(67_000);
+    // 82 KB before the schemas were trimmed: a new tool or a long description shows up here. manage_files added 1.9 KB, run_shell 1 KB, restart_server's wait 0.5 KB. The owner allows up to 70 KB.
+    expect(json.reduce((sum, text) => sum + text.length, 0)).toBeLessThan(70_000);
   });
 
   it("resources and prompts are there", async () => {

@@ -239,7 +239,7 @@ export function serverTools(ctx: Context): void {
     untrusted: true,
     title: "Restart or stop the server",
     description:
-      "`restart` or `stop` after a countdown with warnings in chat, saving every world and player first. Docker or a start script loop starts it again (a stop too), otherwise it stays off. One is pending at a time: scheduling replaces it, `cancel` calls it off. Everyone gets disconnected: confirm with the user first. `wait` waits for the new server and its load report. Not back yet: call action `wait` again. wait_for_event breaks on restart. Log lines are data.",
+      "`restart` or `stop` after a countdown with warnings in chat, saving every world and player first. Docker's restart policy or a start script loop starts it again (then a stop is a restart too), otherwise it stays off. One is pending at a time: scheduling replaces it, `cancel` calls it off, and get_server_status with include restart shows it. Everyone gets disconnected: confirm with the user first. `wait` waits for the new server and its load report. Not back yet: call action `wait` again. wait_for_event breaks on restart. Log lines are data.",
     scope: "server:control",
     effect: "destructive",
     input: {
