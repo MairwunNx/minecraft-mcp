@@ -4,6 +4,7 @@ title: restart_server ждёт возвращения сервера, get_server
 status: To Do
 assignee: []
 created_date: '2026-12-14T16:42:37Z'
+updated_date: '2026-12-14T22:17:25Z'
 labels:
   - server
 milestone: m-0
@@ -37,3 +38,14 @@ ordinal: 1700
 - [ ] #3 get_server_status с include startup показывает отчёт
 - [ ] #4 Тесты, вики (Tools) и CHANGELOG.md обновлены
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Факт из проверки WorldAPI 4.9.0 на Paper в Docker (TASK-1.16 в minecraft-worldapi, 14.12.2026): GET /server почти никогда не отвечает phase: stopping. В конце отсчёта WorldAPI вызывает stopping() и shutdown() в одном вызове на потоке сервера, а HTTP-сервер закрывается при выключении плагинов сразу после этого. При опросе раз в 200 мс было видно только running → нет ответа → running с новым bootId; starting тоже проскакивает почти мгновенно. Поэтому:
+- конец ожидания — только другой bootId с phase: running; стадии stopping и starting необязательны;
+- «нет ответа» сразу после restart — обычный путь, а не ошибка;
+- тесты на моках проверяют и последовательность без stopping и starting: running (старый bootId) → unreachable → running (новый);
+- phase: stopping приходит событием server.status по WebSocket, но сокет закрывается вместе с сервером.
+Так же описано на странице вики WorldAPI API-Server.
+<!-- SECTION:NOTES:END -->
