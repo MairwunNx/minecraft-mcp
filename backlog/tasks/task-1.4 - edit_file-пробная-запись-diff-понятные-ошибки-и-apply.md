@@ -4,6 +4,7 @@ title: 'edit_file: пробная запись, diff, понятные ошиб�
 status: To Do
 assignee: []
 created_date: '2026-12-14T16:42:37Z'
+updated_date: '2026-12-14T18:13:02Z'
 labels:
   - files
 milestone: m-0
@@ -33,4 +34,11 @@ ordinal: 1400
 - [ ] #1 dryRun возвращает diff и ничего не пишет, запись возвращает diff и строку Apply
 - [ ] #2 Ошибки синтаксиса и ненайденного oldText показывают фрагмент с номерами строк и причину
 - [ ] #3 Тесты, вики (Tools) и CHANGELOG.md обновлены
+- [ ] #4 Строка Apply строится из поля apply ответа WorldAPI: none — без строки, command — run "<command>" через run_command, restart — restart_server; без apply — текст note WorldAPI
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+- Контракт apply готов в WorldAPI (TASK-1.7 там, 2026-12-14): FileWritten.apply = {how: "none" | "command" | "restart", command?, reason}, приходит и при dryRun; без правила поля нет, тогда note — короткая подсказка платформы. command — консольная команда без слэша: minecraft:reload для датапаков, reload-команда плагина или мода (plan reload, chunky reload). reason — одно предложение, его можно показать агенту. Описано на странице вики WorldAPI API-Files, раздел «How a change takes effect». Типы появятся после npm run generate из TASK-1.1.
+<!-- SECTION:NOTES:END -->
