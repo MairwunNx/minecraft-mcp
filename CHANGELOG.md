@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.1.1
+
+A security round: game text stays fenced on every path, and a singleplayer world's discovery file can't send calls anywhere but your own machine.
+
+- 🧱 **A tighter fence.** Text can't close the `<game-data>` fence with a tag that has no dash, a space between the words, Cyrillic or Greek letters that look like Latin ones, or combining marks between the letters.
+- 🧾 **Every WorldAPI error is fenced.** Errors of every tool and of every resource come fenced, since WorldAPI's message can quote a name or a line of a file. So do leaderboards, whose names players choose, and the Telegram chats `manage_webhook` lists, whose titles strangers choose.
+- 🏠 **Singleplayer stays local.** A discovery file whose address carries a user name is skipped, and minecraft-mcp joins the world's address to each call instead of substituting it, so no character in the file can move a call to another host. A file whose process now belongs to another user of the computer counts as left behind by a crash. The permissions check and `wait_for_event` read a world's address and token together, so another world opening at that moment can't get the wrong token.
+- ⚠️ **Honest hints.** `set_effects` and `set_advancement` are marked destructive: instant damage kills, and revoking takes back progress. Clients that ask before destructive tools now ask before these.
+
 ## 5.1.0
 
 The agent reads chat the way a moderator does: private messages, local chat, several words at once, and the talk around a line. It needs WorldAPI 4.7.0. With an older one, the server warns at start, `words` finds nothing it should, and private messages fail.
