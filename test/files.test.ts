@@ -66,6 +66,14 @@ describe("list_files", () => {
     expect(api.seen).toHaveLength(0);
   });
 
+  it("hands out the administration guide as its own text, unfenced, without calling WorldAPI", async () => {
+    const { client } = await connect(api.url, ["files:read"]);
+    const result = text(await client.callTool({ name: "list_files", arguments: { guide: true } }));
+    expect(result).toContain("## Install or update a plugin");
+    expect(result).not.toContain("<game-data>");
+    expect(api.seen).toHaveLength(0);
+  });
+
   it("answers as fenced text, not JSON", async () => {
     api.reply = () => ({ status: 200, body: { path: "", entries: [entry("server.properties")], truncated: false } });
     const { client } = await connect(api.url, ["files:read"]);

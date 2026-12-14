@@ -13,6 +13,9 @@ const NOT_TOOLS = new Set([
   "no_world",
   "invalid_token",
   "missing_scope",
+  // Modrinth's fields in install_plugin.
+  "version_type",
+  "game_versions",
 ]);
 
 let api: MockWorldApi;

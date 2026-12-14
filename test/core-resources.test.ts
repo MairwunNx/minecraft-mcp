@@ -97,6 +97,18 @@ describe("resources", () => {
     }
   });
 
+  it("offer the administration guide only to a token that writes files", async () => {
+    const config = { url: api.url, token: TOKEN, readOnly: false };
+    const uris = async (scopes: typeof OWNER) =>
+      (await (await connectTo(config, scopes)).listResources()).resources.map((resource) => resource.uri);
+    expect(await uris(["files:read"])).not.toContain("worldapi://guide/administration");
+    expect(await uris(["files:write"])).toContain("worldapi://guide/administration");
+    const guide = await read(await connectTo(config, ["files:write"]), "worldapi://guide/administration");
+    expect(guide.mimeType).toBe("text/markdown");
+    expect(guide.text).toContain("## Change a setting");
+    expect(guide.text).not.toContain("<game-data>");
+  });
+
   it("offer the webhook guide only to a token with webhooks:manage", async () => {
     const uris = async (scopes: typeof OWNER) =>
       (await (await connectTo({ url: api.url, token: TOKEN, readOnly: false }, scopes)).listResources()).resources.map(

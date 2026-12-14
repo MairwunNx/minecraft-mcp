@@ -3,7 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { unwrap, type WorldApi, WorldApiError } from "./client.js";
 import { redact } from "./config.js";
 import type { EventFeed } from "./events.js";
-import { WEBHOOK_GUIDE } from "./guides.js";
+import { ADMIN_GUIDE, WEBHOOK_GUIDE } from "./guides.js";
 import { fence, type Switch } from "./tool.js";
 
 /**
@@ -134,8 +134,20 @@ export function registerResources(
     },
     async (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: WEBHOOK_GUIDE }] }),
   );
+  // How to change a setting or install a plugin: only a token that can write files needs it.
+  const adminGuide = server.registerResource(
+    "administration-guide",
+    "worldapi://guide/administration",
+    {
+      title: "Changing the server",
+      description: "Step by step: change a setting, install or update a plugin",
+      mimeType: "text/markdown",
+    },
+    async (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: ADMIN_GUIDE }] }),
+  );
   return [
     { name: "console", need: "logs:read", handle: consoleLines },
+    { name: "administration-guide", need: "files:write", handle: adminGuide },
     { name: "webhook-guide", need: "webhooks:manage", handle: webhookGuide },
   ];
 }

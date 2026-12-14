@@ -133,7 +133,7 @@ describe("tools follow the token's permissions", () => {
     const { tools } = await client.listTools();
     const json = tools.map((tool) => JSON.stringify(tool));
     expect(json.join("")).not.toContain("9007199254740991");
-    // 82 KB before the schemas were trimmed: a new tool or a long description shows up here. manage_files added 1.9 KB, run_shell 1 KB, restart_server's wait 0.5 KB. The owner allows up to 70 KB.
+    // 82 KB before the schemas were trimmed: a new tool or a long description shows up here. manage_files added 1.9 KB, run_shell 1 KB, restart_server's wait 0.5 KB, list_files' guide 0.3 KB. The owner allows up to 70 KB.
     expect(json.reduce((sum, text) => sum + text.length, 0)).toBeLessThan(70_000);
   });
 
@@ -156,6 +156,8 @@ describe("tools follow the token's permissions", () => {
       "server_health_check",
       "investigate_lag",
       "new_player_guide",
+      "change_setting",
+      "install_plugin",
       "investigate_grief",
     ]);
     const lag = await client.getPrompt({ name: "investigate_lag", arguments: {} });
@@ -168,7 +170,7 @@ describe("tools follow the token's permissions", () => {
     for (const prompt of (await client.listPrompts()).prompts) {
       const result = await client.getPrompt({
         name: prompt.name,
-        arguments: { player: "Steve", where: "world 0 64 0" },
+        arguments: { player: "Steve", where: "world 0 64 0", change: "pvp off", plugin: "LuckPerms" },
       });
       texts.push(JSON.stringify(result.messages));
     }

@@ -197,6 +197,11 @@ function hintFor(error: unknown): string {
   return NEXT[error.code] ?? "";
 }
 
+/** Text this server wrote itself, such as a guide: an untrusted tool returns it unfenced. */
+export class Ours {
+  constructor(readonly text: string) {}
+}
+
 /** Runs a tool body and turns its value or error into a compact MCP result. */
 export async function result(
   body: () => Promise<unknown>,
@@ -205,6 +210,7 @@ export async function result(
 ): Promise<CallToolResult> {
   try {
     const value = await body();
+    if (value instanceof Ours) return { content: [{ type: "text", text: value.text }] };
     const text = redact(typeof value === "string" ? value : JSON.stringify(value), token);
     return { content: [{ type: "text", text: untrusted ? fence(text) : text }] };
   } catch (error) {

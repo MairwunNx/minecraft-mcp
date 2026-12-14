@@ -2,7 +2,8 @@ import { z } from "zod";
 import { type ErrorDetail, unwrap, WorldApiError } from "../client.js";
 import { download } from "../download.js";
 import type { components } from "../generated/worldapi.js";
-import { type Context, tool } from "../tool.js";
+import { ADMIN_GUIDE } from "../guides.js";
+import { type Context, Ours, tool } from "../tool.js";
 import { fetchFile, type LocalFile, localFile, type Uploaded, uploadFile } from "../upload.js";
 
 const PATHS =
@@ -312,8 +313,10 @@ export function fileTools(ctx: Context): void {
       regex: z.boolean().optional().describe("grep is a regular expression"),
       cursor: z.string().optional().describe("From nextCursor"),
       configs: z.boolean().optional(),
+      guide: z.boolean().optional().describe("Instead: how to change a setting or install a plugin, step by step"),
     },
     run: async (args) => {
+      if (args.guide) return new Ours(ADMIN_GUIDE);
       if (args.configs) return unwrap(api.GET("/server/configs"), ctx.token);
       const { path, pattern, grep, regex, cursor } = args;
       if (searches(args)) {
@@ -380,7 +383,7 @@ export function fileTools(ctx: Context): void {
     // The diff and the errors quote the file.
     untrusted: true,
     title: "Change a file",
-    description: `Change a text file: give one of \`edits\` (exact text replaced in order, each oldText found once unless replaceAll, copied from read_file without the line number and tab), \`values\` (keys by dotted path in YAML, .properties, or JSON, such as { "view-distance": 8 }: null removes one, and YAML keeps its comments), or \`content\` (the whole file, any name: prefer the others for a change inside one). Show the user the dryRun diff and get a yes, then write. The answer is the diff, the new sha256, and an Apply line: the command or restart that makes the change take effect. ${WRITES}`,
+    description: `Change a text file: give one of \`edits\` (exact text replaced in order, each oldText found once unless replaceAll, copied from read_file without the line number and tab), \`values\` (keys by dotted path in YAML, .properties, or JSON, such as { "view-distance": 8 }: null removes one, and YAML keeps its comments), or \`content\` (the whole file, any name: prefer the others for a change inside one). Show the user the dryRun diff and get a yes, then write. list_files with guide walks through a whole change. The answer is the diff, the new sha256, and an Apply line: the command or restart that makes the change take effect. ${WRITES}`,
     scope: "files:write",
     effect: "destructive",
     input: {
@@ -437,7 +440,7 @@ export function fileTools(ctx: Context): void {
     // The answer names server files and can quote a text file's diff.
     untrusted: true,
     title: "Move, copy, delete, or upload files",
-    description: `Runs \`operations\` in order, stopping at the first failure. The answer is a line per step, what failed and didn't run, and an Apply line: the command or restart that makes it take effect. \`to\` is the new path itself (a rename is a move in the same folder), and its folder must exist: \`mkdir\` makes every folder on the way. \`delete\` takes a folder with \`recursive\`. \`upload\` puts a file at path: the server downloads \`from.url\` itself (a jar from Modrinth), \`from.localPath\` streams from this machine, and \`extract\` unpacks a zip into the folder path. Text goes through edit_file. A file in the way stays unless \`overwrite\`. Get the user's yes before you delete, replace, or install a jar. Deleted folders and binaries go for good, text to WorldAPI's backups. Jars need host:execute. The server folder, loaded worlds, and plugins/ or mods/ as a whole can't go.`,
+    description: `Runs \`operations\` in order, stopping at the first failure. The answer is a line per step, what failed and didn't run, and an Apply line: the command or restart that makes it take effect. \`to\` is the new path itself (a rename is a move in the same folder), and its folder must exist: \`mkdir\` makes every folder on the way. \`delete\` takes a folder with \`recursive\`. \`upload\` puts a file at path: the server downloads \`from.url\` itself (a jar from Modrinth), \`from.localPath\` streams from this machine, and \`extract\` unpacks a zip into the folder path. Text goes through edit_file. A file in the way stays unless \`overwrite\`. Get the user's yes before you delete, replace, or install a jar. list_files with guide walks through installing a plugin. Deleted folders and binaries go for good, text to WorldAPI's backups. Jars need host:execute. The server folder, loaded worlds, and plugins/ or mods/ as a whole can't go.`,
     scope: "files:write",
     effect: "destructive",
     input: {
