@@ -4,6 +4,7 @@ title: 'run_shell: команда оболочки в папке сервера'
 status: To Do
 assignee: []
 created_date: '2026-12-14T16:42:37Z'
+updated_date: '2026-12-14T21:45:20Z'
 labels:
   - server
 milestone: m-0
@@ -35,3 +36,9 @@ ordinal: 1600
 - [ ] #2 Команда возвращает код выхода, время и вывод, shell_disabled объясняет, как включить
 - [ ] #3 Тесты, вики (Tools, Tokens-and-permissions, Security) и CHANGELOG.md обновлены
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+WorldAPI 4.9.0 добавила GET /server/shell (host:execute): enabled, shell, defaultTimeoutSeconds, maxTimeoutSeconds, maxRunning. В этой задаче: npm run generate, чтобы клиент знал эндпоинт, и читать enabled — тогда run_shell объясняет выключенный shell.enabled до команды, а не после 403 shell_disabled. Решение владельца 2026-12-14: перегенерация идёт в рамках задач этого эпика.
+<!-- SECTION:NOTES:END -->
