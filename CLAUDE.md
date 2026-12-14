@@ -69,6 +69,10 @@ Where the versions live, for `/update-deps` and `/update-minecraft` (both in `.c
 - **After every release, remind the owner to update Glama**, at the end of the reply (an autopilot run writes it into its job summary, `$GITHUB_STEP_SUMMARY`): open the server's page on Glama → Admin → Dockerfile, press “sync” next to “Current head commit”, then “Build & Release”, and give the release the same version as npm (X.Y.Z), with the CHANGELOG section as its changelog. Glama 4.1.0 is the first, made on 2026-10-25.
 - `MIN_WORLDAPI` in `src/version.ts` is the oldest WorldAPI whose endpoints match the generated client; raise it when a release depends on new endpoints.
 
+## Tasks
+
+Tasks, milestones, and the owner's decisions live in Backlog.md, in `backlog/`, committed with the code: a task's record changes in the same commit as its work. Before you take, plan, or close a task, run `backlog instructions overview`, and change records only through the `backlog` CLI. A worktree under `.claude/worktrees/` finds the folder on its own. Anywhere else, set `BACKLOG_CWD` to the main checkout. Tasks are written in Russian. `doc-1` is the prompt that starts a session on a task. Epics pair across the family: the epic “Файлы и администрирование сервера для ИИ-агентов” here builds on the one of the same name in minecraft-worldapi, so a task starts after the WorldAPI task its description names.
+
 ## Commits
 
 Short one-line imperative English messages, one logical change per commit: “Fence chat and sign text as game data”.

@@ -4,3 +4,5 @@ coverage/
 .DS_Store
 build/
 .ctxray/
+# Backlog.md's lock files
+backlog/.locks/
