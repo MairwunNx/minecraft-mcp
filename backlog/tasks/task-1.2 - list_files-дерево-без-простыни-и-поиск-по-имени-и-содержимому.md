@@ -1,9 +1,11 @@
 ---
 id: TASK-1.2
 title: 'list_files: дерево без простыни и поиск по имени и содержимому'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-14T16:42:37Z'
+updated_date: '2026-12-14T22:35:05Z'
 labels:
   - files
   - context
@@ -33,8 +35,27 @@ ordinal: 1200
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 list_files с depth показывает дерево текстом, большие папки свёрнуты в строку-сводку
-- [ ] #2 list_files с grep или pattern ищет по всему дереву и отвечает строками путь:строка
+- [x] #1 list_files с depth показывает дерево текстом, большие папки свёрнуты в строку-сводку
+- [x] #2 list_files с grep или pattern ищет по всему дереву и отвечает строками путь:строка
 - [ ] #3 Замер токенов до и после записан в notes, текст хотя бы втрое короче JSON
-- [ ] #4 Тесты на форматирование и выбор эндпоинта, вики (Tools) и CHANGELOG.md обновлены
+- [x] #4 Тесты на форматирование и выбор эндпоинта, вики (Tools) и CHANGELOG.md обновлены
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Замер «до»: list_files plugins/ на Moonlands в нынешнем JSON (read-only токен).
+2. list_files: поля depth, pattern, grep, regex, cursor. С grep или ** в pattern — GET /files/search (name = pattern), иначе GET /files (depth, pattern, cursor). Pattern с «/» без depth открывает столько уровней, сколько в нём частей. cursor с поиском — ошибка: у поиска нет страниц.
+3. Форматтеры: formatListing (строка на запись, отступ по depth, «/» у папок, размер, дата, rw/r, свёрнутая папка — сводкой, nextCursor внизу) и formatSearch (как rg -n: path:line<tab>text, -- между файлами; без grep — пути с размером и датой; внизу просмотрено, пропущено и почему ответ частичный, своими словами, без limit, которого у инструмента нет).
+4. Описание короче нынешнего, untrusted остаётся.
+5. Тесты: форматирование, выбор эндпоинта, cursor с поиском.
+6. Замер «после» тем же листингом, в notes. Вики Tools, CHANGELOG 5.2.0.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Сделано: поля depth, pattern, grep, regex, cursor. С grep или ** в pattern — /files/search (pattern уходит в name), иначе /files. Pattern с «/» без depth открывает столько уровней, сколько в нём частей (plugins/*/config.yml → depth 3), иначе /files с depth 1 ничего не найдёт. cursor с поиском — ошибка: у /files/search нет страниц. Подсказку WorldAPI для truncated=limit («Raise limit up to 1000») не показываю: у инструмента нет limit, итоговая строка пишется своими словами.
+Описание: 376 символов против 413 у прежнего.
+Замер, предварительно: токен Moonlands из cloud.env без files:read (missing_scope), чтение plugins/ по ssh автоматический режим не пропустил. Поэтому мерил на локальном снимке ~/c/personal/minecraft/data/minecraft/plugins: JSON в той форме, что отдаёт WorldAPI (ApiJson, explicitNulls=false, modified с наносекундами), против formatListing. depth 1: 13 записей, 2251 символ JSON против 449 текста (5,0×). depth 2: 38 записей, 6418 против 1481 (4,3×). Это символы, не токены: локального токенизатора нет. JSON со скобками, кавычками и ISO-датами обычно дороже текста в токенах на символ, так что разница в токенах, скорее всего, не меньше. Замер на Moonlands в токенах ждёт доступа.
+<!-- SECTION:NOTES:END -->

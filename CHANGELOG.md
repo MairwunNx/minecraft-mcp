@@ -6,6 +6,8 @@ It needs WorldAPI 4.9.0. With an older one, the agent hears so when a tool fails
 
 - 🔐 **`host:execute`.** minecraft-mcp knows WorldAPI's permission for code on the host. `setup_help` explains it: shell commands and jars need it, only `owner` has it, and shell commands also need `shell.enabled: true` on the host. With the permission, it checks whether the shell is on and says how to turn it on.
 - 🧭 **Errors that say what next.** `binary_file`, `invalid_syntax`, `file_exists`, `too_large`, `in_use`, and `shell_disabled` end with what the agent does next, outside the game-data fence.
+- 🗂️ **Folders without the wall of JSON.** `list_files` answers in text, a line per file, several times shorter than before. `depth` opens subfolders, and a big folder like `world/region/` shows as one line with its file count, size, and extensions. `pattern` keeps files matching a glob, and `cursor` reads the next page.
+- 🔎 **The agent finds files itself.** `grep` in `list_files` searches every file under a folder and answers like `rg -n`, so “change the spawn radius” leads to `server.properties` in one call. `**` in `pattern` finds files by name across the whole tree.
 - ⬆️ **An outdated WorldAPI is plain.** An endpoint or a field WorldAPI doesn't have yet points the agent at `setup_help`, and the agent learns at the start of a session that WorldAPI is older than it needs.
 
 ## 5.1.1

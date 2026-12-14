@@ -15,6 +15,95 @@ const expectedSha256 = z
   .optional()
   .describe("From read_file: the write fails if the file changed since");
 
+type Listing = components["schemas"]["FileList"];
+type Summary = components["schemas"]["FolderSummary"];
+type Search = components["schemas"]["FileSearch"];
+
+/** A count with spaces between thousands: 1 204. */
+const count = (value: number) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+
+/** A size people read: 830 B, 12 KB, 2.1 GB. */
+export function size(bytes: number): string {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  const shown = unit === 0 || value >= 10 ? String(Math.round(value)) : String(Math.round(value * 10) / 10);
+  return `${shown} ${units[unit]}`;
+}
+
+const plural = (value: number, word: string, atLeast: boolean) =>
+  `${atLeast ? "≥" : ""}${count(value)} ${word}${value === 1 ? "" : "s"}`;
+
+function summary(folder: Summary): string {
+  const at = folder.sizeAtLeast;
+  return [
+    folder.folders ? plural(folder.folders, "folder", at) : undefined,
+    plural(folder.files, "file", at),
+    `${at ? "≥" : ""}${size(folder.size)}`,
+    folder.extensions.length ? folder.extensions.map((extension) => `.${extension.extension}`).join(" ") : undefined,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** list_files' answer as text: a line per entry, indented by depth, a closed folder as a summary, the cursor last. */
+export function formatListing(list: Listing, pattern?: string): string {
+  const lines = list.entries.map((entry) => {
+    const indent = "  ".repeat(Math.max(0, (entry.depth ?? 1) - 1));
+    if (entry.directory) return `${indent}${entry.path}/${entry.collapsed ? `  ${summary(entry.collapsed)}` : ""}`;
+    const rights = !entry.readable ? "-" : entry.writable ? "rw" : "r";
+    const fields = [
+      entry.size == null ? undefined : size(entry.size),
+      entry.modified.slice(0, 10) || undefined,
+      rights,
+    ];
+    return `${indent}${entry.path}  ${fields.filter(Boolean).join("  ")}`;
+  });
+  if (lines.length === 0) {
+    const where = list.path ? `${list.path}/` : "The server folder";
+    lines.push(pattern ? `Nothing in ${where} matches ${pattern}` : `${where} is empty`);
+  }
+  if (list.nextCursor) lines.push(`nextCursor ${list.nextCursor}`);
+  return lines.join("\n");
+}
+
+const RAN_OUT: Record<string, string> = {
+  files: "it looked at as many files as one search may",
+  bytes: "it read as many bytes as one search may",
+  time: "it ran out of time",
+};
+
+/** list_files' search as text: `path:line<tab>text` as rg -n prints it, `--` between files, and what it looked at last. */
+export function formatSearch(search: Search, grep: boolean): string {
+  const blocks = search.files.map((found) =>
+    grep
+      ? (found.lines ?? []).map((line) => `${found.path}${line.match ? ":" : "-"}${line.line}\t${line.text}`).join("\n")
+      : `${found.path}  ${size(found.size)}  ${found.modified.slice(0, 10)}`,
+  );
+  const body = blocks.length ? blocks.join(grep ? "\n--\n" : "\n") : grep ? "No matching lines" : "No files match";
+  const looked = [
+    `Scanned ${plural(search.scanned, "file", false)}`,
+    search.skipped ? `skipped ${count(search.skipped)} binary or too large` : undefined,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const why =
+    search.truncated === "limit"
+      ? `Partial: it stopped at 100 ${grep ? "matching lines" : "files"}. Narrow path, pattern, or grep for the rest.`
+      : search.truncated
+        ? `Partial: ${RAN_OUT[search.truncated] ?? search.truncated}. Narrow path or pattern.`
+        : undefined;
+  return [body, "", `${looked}.${why ? ` ${why}` : ""}`].join("\n");
+}
+
+/** Whether list_files searches the whole tree instead of listing a folder. */
+export const searches = (args: { grep?: string; pattern?: string }) =>
+  args.grep !== undefined || (args.pattern?.includes("**") ?? false);
+
 /** read_file's answer as text: one header line, then the numbered lines as WorldAPI sent them. */
 export function formatFile(file: components["schemas"]["FileContent"], grep: string | undefined): string {
   const numbers = [...file.content.matchAll(/^(\d+)\t/gm)].map((match) => Number(match[1]));
@@ -44,17 +133,34 @@ export function fileTools(ctx: Context): void {
     name: "list_files",
     untrusted: true,
     title: "Folder",
-    description: `A folder of the server: names, folders first, sizes, times, and whether read_file and edit_file accept each. ${PATHS} configs true lists instead the server's and each plugin's config files (needs files:read).`,
+    description:
+      "Files under path as text: path, size, date, and `rw` or `r` (edit_file can't write it). `depth` opens subfolders, a big one as one summary line. `pattern` keeps files matching a glob. `grep`, or `**` in pattern, searches the whole tree like `rg -n`. Paths are relative to the server folder, and logs/ needs logs:read. `configs` lists the server's and plugins' configs instead.",
     scope: { any: ["files:read", "logs:read"] },
     effect: "read",
     input: {
       path: z.string().optional().describe("The server folder when left out"),
+      depth: z.number().int().min(1).max(5).optional().describe("Levels to open, 1 by default"),
+      pattern: z.string().min(1).optional().describe("Glob relative to path, any case: `*.yml`, `**/config.yml`"),
+      grep: z.string().min(1).optional().describe("Text in the files, ignoring case"),
+      regex: z.boolean().optional().describe("grep is a regular expression"),
+      cursor: z.string().optional().describe("From nextCursor"),
       configs: z.boolean().optional(),
     },
-    run: (args) =>
-      args.configs
-        ? unwrap(api.GET("/server/configs"), ctx.token)
-        : unwrap(api.GET("/files", { params: { query: { path: args.path } } }), ctx.token),
+    run: async (args) => {
+      if (args.configs) return unwrap(api.GET("/server/configs"), ctx.token);
+      const { path, pattern, grep, regex, cursor } = args;
+      if (searches(args)) {
+        if (cursor) throw new Error("A search has no pages: narrow path, pattern, or grep instead of cursor");
+        const query = { path, name: pattern, grep, regex };
+        const found = await unwrap(api.GET("/files/search", { params: { query } }), ctx.token);
+        return "files" in found ? formatSearch(found, grep !== undefined) : found;
+      }
+      // A pattern like plugins/*/config.yml needs as many levels open as it has parts.
+      const depth = args.depth ?? (pattern ? Math.min(5, pattern.split("/").length) : undefined);
+      const query = { path, depth, pattern, cursor };
+      const list = await unwrap(api.GET("/files", { params: { query } }), ctx.token);
+      return "entries" in list ? formatListing(list, pattern) : list;
+    },
   });
 
   tool(ctx, {

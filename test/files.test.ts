@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { discoverScopes } from "../src/scopes.js";
-import { formatFile } from "../src/tools/files.js";
+import { formatFile, formatListing, formatSearch, size } from "../src/tools/files.js";
 import { connect, MockWorldApi, OWNER, TOKEN, text } from "./mock.js";
 
 let api: MockWorldApi;
@@ -24,6 +24,178 @@ const page = {
   modified: "2026-10-19T12:00:02Z",
   sha256: SHA,
 };
+
+const entry = (path: string, more: Record<string, unknown> = {}) => ({
+  name: path.split("/").pop() ?? path,
+  path,
+  directory: false,
+  size: 12_345,
+  modified: "2026-12-01T10:00:00Z",
+  readable: true,
+  writable: true,
+  depth: 1,
+  ...more,
+});
+
+describe("list_files", () => {
+  it("lists a folder, a tree, or a pattern through /files, and searches through /files/search", async () => {
+    api.reply = (seen) =>
+      seen.url.startsWith("/api/v1/files/search")
+        ? { status: 200, body: { path: "", files: [], scanned: 0 } }
+        : { status: 200, body: { path: "plugins", entries: [], truncated: false } };
+    const { client } = await connect(api.url, ["files:read"]);
+    const call = (args: Record<string, unknown>) => client.callTool({ name: "list_files", arguments: args });
+    await call({ path: "plugins" });
+    await call({ path: "plugins", depth: 2, cursor: "abc" });
+    await call({ pattern: "plugins/*/config.yml" });
+    await call({ pattern: "**/config.yml" });
+    await call({ path: "config", grep: "spawn-radius|spawn_radius", regex: true, pattern: "*.yml" });
+    expect(api.seen.map((seen) => seen.url)).toEqual([
+      "/api/v1/files?path=plugins",
+      "/api/v1/files?path=plugins&depth=2&cursor=abc",
+      "/api/v1/files?depth=3&pattern=plugins%2F*%2Fconfig.yml",
+      "/api/v1/files/search?name=**%2Fconfig.yml",
+      "/api/v1/files/search?path=config&name=*.yml&grep=spawn-radius%7Cspawn_radius&regex=true",
+    ]);
+  });
+
+  it("refuses a cursor for a search, which has no pages", async () => {
+    const { client } = await connect(api.url, ["files:read"]);
+    const result = await client.callTool({ name: "list_files", arguments: { grep: "pvp", cursor: "abc" } });
+    expect(result.isError).toBe(true);
+    expect(api.seen).toHaveLength(0);
+  });
+
+  it("answers as fenced text, not JSON", async () => {
+    api.reply = () => ({ status: 200, body: { path: "", entries: [entry("server.properties")], truncated: false } });
+    const { client } = await connect(api.url, ["files:read"]);
+    const result = text(await client.callTool({ name: "list_files", arguments: {} }));
+    expect(result).toMatch(/<game-data>\nserver.properties {2}12 KB {2}2026-12-01 {2}rw\n<\/game-data>/);
+  });
+
+  it("shows a tree with indents, closed folders as summaries, and the cursor last", () => {
+    const listing = formatListing({
+      path: "",
+      truncated: true,
+      nextCursor: "c2",
+      entries: [
+        entry("plugins", { directory: true, size: null }),
+        entry("plugins/LuckPerms", { directory: true, size: null, depth: 2 }),
+        entry("plugins/LuckPerms/config.yml", { depth: 3 }),
+        entry("plugins/WorldAPI.jar", { depth: 2, size: 2_500_000, writable: false }),
+        entry("world", { directory: true, size: null }),
+        entry("world/region", {
+          directory: true,
+          size: null,
+          depth: 2,
+          collapsed: {
+            files: 1204,
+            folders: 0,
+            size: 2.1 * 1024 ** 3,
+            sizeAtLeast: false,
+            extensions: [{ extension: "mca", files: 1204 }],
+          },
+        }),
+        entry("world/entities", {
+          directory: true,
+          size: null,
+          depth: 2,
+          collapsed: {
+            files: 1,
+            folders: 3,
+            size: 830,
+            sizeAtLeast: true,
+            extensions: [
+              { extension: "mca", files: 1 },
+              { extension: "json", files: 1 },
+            ],
+          },
+        }),
+      ],
+    });
+    expect(listing).toBe(
+      [
+        "plugins/",
+        "  plugins/LuckPerms/",
+        "    plugins/LuckPerms/config.yml  12 KB  2026-12-01  rw",
+        "  plugins/WorldAPI.jar  2.4 MB  2026-12-01  r",
+        "world/",
+        "  world/region/  1 204 files, 2.1 GB, .mca",
+        "  world/entities/  ≥3 folders, ≥1 file, ≥830 B, .mca .json",
+        "nextCursor c2",
+      ].join("\n"),
+    );
+    expect(formatListing({ path: "plugins", entries: [], truncated: false }, "*.toml")).toBe(
+      "Nothing in plugins/ matches *.toml",
+    );
+    expect(formatListing({ path: "", entries: [], truncated: false })).toBe("The server folder is empty");
+  });
+
+  it("prints a search as rg -n does, and says why it stopped", () => {
+    const search = formatSearch(
+      {
+        path: "",
+        files: [
+          {
+            path: "server.properties",
+            size: 1400,
+            modified: "2026-12-01T10:00:00Z",
+            matches: 1,
+            lines: [{ line: 41, text: "spawn-protection=16", match: true }],
+          },
+          {
+            path: "config/paper-world-defaults.yml",
+            size: 9000,
+            modified: "2026-12-01T10:00:00Z",
+            matches: 1,
+            lines: [
+              { line: 7, text: "  spawn:", match: false },
+              { line: 8, text: "    keep-spawn-loaded: true", match: true },
+            ],
+          },
+        ],
+        scanned: 1204,
+        skipped: 3,
+        truncated: "time",
+      },
+      true,
+    );
+    expect(search).toBe(
+      [
+        "server.properties:41\tspawn-protection=16",
+        "--",
+        "config/paper-world-defaults.yml-7\t  spawn:",
+        "config/paper-world-defaults.yml:8\t    keep-spawn-loaded: true",
+        "",
+        "Scanned 1 204 files, skipped 3 binary or too large. Partial: it ran out of time. Narrow path or pattern.",
+      ].join("\n"),
+    );
+    const names = formatSearch(
+      {
+        path: "plugins",
+        files: [{ path: "plugins/Foo/config.yml", size: 100, modified: "2026-11-30T00:00:00Z" }],
+        scanned: 40,
+        truncated: "limit",
+      },
+      false,
+    );
+    expect(names).toBe(
+      "plugins/Foo/config.yml  100 B  2026-11-30\n\nScanned 40 files. Partial: it stopped at 100 files. Narrow path, pattern, or grep for the rest.",
+    );
+    expect(formatSearch({ path: "", files: [], scanned: 1 }, true)).toBe("No matching lines\n\nScanned 1 file.");
+  });
+
+  it("sizes read like a file manager's", () => {
+    expect([0, 830, 1024, 12_345, 10 * 1024 ** 2, 2.1 * 1024 ** 3].map(size)).toEqual([
+      "0 B",
+      "830 B",
+      "1 KB",
+      "12 KB",
+      "10 MB",
+      "2.1 GB",
+    ]);
+  });
+});
 
 describe("read_file", () => {
   it("sends paging and grep options as WorldAPI takes them", async () => {
