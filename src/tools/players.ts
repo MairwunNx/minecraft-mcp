@@ -217,7 +217,8 @@ export function playerTools(ctx: Context): void {
     title: "Change potion effects",
     description: `Change a player's potion effects: clear first, then remove, then add, and answer with the effects afterwards. A failed step stops the rest, and the answer says what was done, what failed, and what wasn't. ${OFFLINE_NOTE}`,
     scope: "players:write",
-    effect: "write",
+    // instant_damage kills, like set_player_property's health 0.
+    effect: "destructive",
     input: {
       player,
       add: z.array(effect).optional(),
@@ -257,7 +258,8 @@ export function playerTools(ctx: Context): void {
     title: "Grant or revoke advancements",
     description: `Complete every criterion of advancements for a player, or take them all back. Each key is answered on its own. ${OFFLINE_NOTE}`,
     scope: "players:write",
-    effect: "idempotent",
+    // Revoking takes back progress the player earned.
+    effect: "destructive",
     input: {
       player,
       keys: z.array(segment).min(1).max(50).describe('Such as ["minecraft:story/mine_diamond"]'),

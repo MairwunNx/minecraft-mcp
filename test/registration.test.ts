@@ -122,8 +122,8 @@ describe("tools follow the token's permissions", () => {
     expect(byName.read_file).toMatchObject({ readOnlyHint: true });
     expect(byName.edit_file).toMatchObject({ readOnlyHint: false, destructiveHint: true });
     expect(byName.run_command).toMatchObject({ destructiveHint: true });
-    // Health 0 kills, and a plugin's delete takes something away.
-    for (const name of ["set_player_property", "update_entity", "call_extension"])
+    // Health 0 and instant_damage kill, revoking takes back progress, and a plugin's delete takes something away.
+    for (const name of ["set_player_property", "update_entity", "call_extension", "set_effects", "set_advancement"])
       expect(byName[name], name).toMatchObject({ readOnlyHint: false, destructiveHint: true });
   });
 
