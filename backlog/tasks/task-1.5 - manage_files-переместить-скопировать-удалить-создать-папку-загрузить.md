@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-14T16:42:37Z'
-updated_date: '2026-12-14T23:06:02Z'
+updated_date: '2026-12-14T23:08:33Z'
 labels:
   - files
 milestone: m-0
@@ -58,6 +58,8 @@ ordinal: 1500
 Решения: inOrder из common.ts напрямую не подошёл — пакет /files/operations сам отвечает ran/failed/notRun, поэтому цикл в инструменте разворачивает его по операциям с той же семантикой (первая упавшая операция — ошибка вызова, дальше ran/failed/notRun). Все операции и локальные файлы проверяются до первого вызова. dryRun, force и createFolders не вынесены в схему: папки делает mkdir в том же пакете, текст пишет edit_file. Бюджет схем в registration.test поднят с 64 000 до 66 000 байт: manage_files весит 1,9 КБ после сокращения.
 Находка по ходу: таймаут 30 секунд тишины считал только ответ, и загрузка дольше 30 секунд обрывалась. Теперь его продлевает и отправка тела, а WAIT_HEADER даёт /files/upload и /files/fetch 6 минут (WorldAPI качает до 5 минут).
 Проверено: lint, typecheck, 190 тестов (test/manage.test.ts), build; live-check только чтение против Moonlands (WorldAPI 4.9.0); собранный dist против живого Paper 26.3 с WorldAPI dev через paper_smoke.py: пакет mkdir/upload localPath 3 МБ/copy/move/upload zip с extract/delete, байты совпали; in_use на plugins останавливает остальное; первая ошибка — isError; fetch с GitHub (текст с diff); 127.0.0.1 — address_refused; без overwrite — file_exists. Запись на Moonlands не делалась. README (счёт 50 → 51) — в TASK-1.9.
+
+Решение владельца (2026-12-15): бюджет размера схем можно поднимать под новые инструменты, предел 66 000 байт остаётся.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
