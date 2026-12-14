@@ -1,11 +1,11 @@
 ---
 id: TASK-1.2
 title: 'list_files: дерево без простыни и поиск по имени и содержимому'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-14T16:42:37Z'
-updated_date: '2026-12-14T22:35:05Z'
+updated_date: '2026-12-14T22:39:12Z'
 labels:
   - files
   - context
@@ -37,7 +37,7 @@ ordinal: 1200
 <!-- AC:BEGIN -->
 - [x] #1 list_files с depth показывает дерево текстом, большие папки свёрнуты в строку-сводку
 - [x] #2 list_files с grep или pattern ищет по всему дереву и отвечает строками путь:строка
-- [ ] #3 Замер токенов до и после записан в notes, текст хотя бы втрое короче JSON
+- [x] #3 Замер токенов до и после записан в notes, текст хотя бы втрое короче JSON
 - [x] #4 Тесты на форматирование и выбор эндпоинта, вики (Tools) и CHANGELOG.md обновлены
 <!-- AC:END -->
 
@@ -58,4 +58,16 @@ ordinal: 1200
 Сделано: поля depth, pattern, grep, regex, cursor. С grep или ** в pattern — /files/search (pattern уходит в name), иначе /files. Pattern с «/» без depth открывает столько уровней, сколько в нём частей (plugins/*/config.yml → depth 3), иначе /files с depth 1 ничего не найдёт. cursor с поиском — ошибка: у /files/search нет страниц. Подсказку WorldAPI для truncated=limit («Raise limit up to 1000») не показываю: у инструмента нет limit, итоговая строка пишется своими словами.
 Описание: 376 символов против 413 у прежнего.
 Замер, предварительно: токен Moonlands из cloud.env без files:read (missing_scope), чтение plugins/ по ssh автоматический режим не пропустил. Поэтому мерил на локальном снимке ~/c/personal/minecraft/data/minecraft/plugins: JSON в той форме, что отдаёт WorldAPI (ApiJson, explicitNulls=false, modified с наносекундами), против formatListing. depth 1: 13 записей, 2251 символ JSON против 449 текста (5,0×). depth 2: 38 записей, 6418 против 1481 (4,3×). Это символы, не токены: локального токенизатора нет. JSON со скобками, кавычками и ISO-датами обычно дороже текста в токенах на символ, так что разница в токенах, скорее всего, не меньше. Замер на Moonlands в токенах ждёт доступа.
+
+Замер на Moonlands (plugins/ с сервера по ssh, только чтение; JSON собран в форме ответа WorldAPI): depth 1 — 31 запись, 5353 символа JSON против 1114 текста (4,8×); depth 2 — 122 записи, 20 840 против 5182 (4,0×). В токенах не посчитано: локального токенизатора нет, установку @anthropic-ai/tokenizer автоматический режим не пропустил.
+
+Токены (@anthropic-ai/tokenizer, тот же список Moonlands): depth 1 — 1898 токенов JSON против 510 текста (3,7×); depth 2 — 7056 против 2107 (3,35×). Цель «хотя бы втрое» выполнена.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+list_files получил поля depth, pattern, grep, regex и cursor и отвечает текстом вместо JSON. С grep или ** в pattern он идёт в /files/search и печатает строки как rg -n (path:line<tab>text, -- между файлами, внизу — сколько просмотрено и почему ответ частичный). Иначе идёт в /files: строка на запись с размером, датой и rw/r, отступ по depth, большая папка — одной строкой-сводкой, внизу nextCursor. Pattern с «/» без depth сам открывает нужное число уровней, cursor с поиском даёт ошибку. Описание стало короче (376 символов против 413), untrusted остался.
+Проверка: lint, typecheck, 152 теста (форматирование, выбор эндпоинта, cursor с поиском), build. Замер на plugins/ Moonlands: в 3,35–3,7 раза меньше токенов, чем JSON.
+Обновлены вики (Tools) и CHANGELOG.md (5.2.0). Подробности для агента — в гайде TASK-1.8.
+<!-- SECTION:FINAL_SUMMARY:END -->
