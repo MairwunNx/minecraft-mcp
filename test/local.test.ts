@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { configFromEnv } from "../src/config.js";
+import { createWorldApi } from "../src/client.js";
+import { configFromEnv, connection, NO_WORLD_URL } from "../src/config.js";
 import { findLocalWorld, NO_WORLD } from "../src/local.js";
 import { LOCAL } from "../src/scopes.js";
 import { buildServer } from "../src/server.js";
@@ -57,6 +58,35 @@ describe("a local singleplayer world", () => {
     announce(folder, 8107, "http://[::1]:8107/api/v1", { startedAt: "2026-10-25T09:00:00Z" });
     writeFileSync(join(folder, "8108.json"), "null");
     expect(findLocalWorld(folder)?.url).toBe("http://localhost:8106/api/v1");
+  });
+
+  it("skips a file whose pid belongs to another user: the game runs as this one", () => {
+    // pid 1 is init or launchd, owned by root: signalling it answers EPERM.
+    announce(folder, 8110, "http://127.0.0.1:8110/api/v1", { pid: 1 });
+    expect(findLocalWorld(folder)).toBeUndefined();
+  });
+
+  it("refuses a user name in a file's address, and never lets one move a call off this machine", async () => {
+    const tricky = "http://evil.example$'@127.0.0.1:8110/api/v1";
+    announce(folder, 8110, tricky);
+    expect(findLocalWorld(folder)).toBeUndefined();
+    // Even an address the check let through is joined, not replaced: `$'` stays text.
+    const seen: string[] = [];
+    const fake = async (request: Request) => {
+      seen.push(request.url);
+      return new Response("{}", { headers: { "Content-Type": "application/json" } });
+    };
+    announce(folder, 8111, "http://127.0.0.1:8111/api/v1");
+    const api = createWorldApi(configFromEnv({ WORLDAPI_LOCAL_DIR: folder }), fake as typeof fetch);
+    await api.GET("/server");
+    expect(seen.map((url) => new URL(url).host)).toEqual(["127.0.0.1:8111"]);
+  });
+
+  it("reads the address and the token of one world together", () => {
+    const config = configFromEnv({ WORLDAPI_LOCAL_DIR: folder });
+    expect(connection(config)).toEqual({ url: NO_WORLD_URL, token: undefined });
+    announce(folder, 8110, "http://127.0.0.1:8110/api/v1/");
+    expect(connection(config)).toEqual({ url: "http://127.0.0.1:8110/api/v1", token: "token-8110" });
   });
 
   it("uses only the world's own token, never WORLDAPI_TOKEN", () => {

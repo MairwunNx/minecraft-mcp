@@ -1,4 +1,4 @@
-import { type Config, redact } from "./config.js";
+import { type Config, connection, redact } from "./config.js";
 import { findLocalWorld } from "./local.js";
 
 /** WorldAPI's permissions. The WebSocket hello lists a token's own, with its groups resolved. */
@@ -70,8 +70,10 @@ export class TokenRejected extends Error {}
  * when it can't be reached or doesn't answer.
  */
 export function readScopes(config: Config, timeoutMs = 10_000): Promise<Set<Scope>> {
+  // The address and the token of one world, even if another opens while the socket connects.
+  const { url, token } = connection(config);
   return new Promise<Set<Scope>>((resolve, reject) => {
-    const socket = new WebSocket(webSocketUrl(config.url));
+    const socket = new WebSocket(webSocketUrl(url));
     const settle = (finish: () => void) => {
       clearTimeout(timer);
       socket.close();
@@ -91,8 +93,8 @@ export function readScopes(config: Config, timeoutMs = 10_000): Promise<Set<Scop
           (message.scopes ?? []).filter((scope): scope is Scope => (PERMISSIONS as readonly string[]).includes(scope)),
         );
       if (message.op === "hello") {
-        if (!config.token) settle(() => resolve(known()));
-        else socket.send(JSON.stringify({ op: "auth", token: config.token }));
+        if (!token) settle(() => resolve(known()));
+        else socket.send(JSON.stringify({ op: "auth", token }));
       } else if (message.op === "authenticated") {
         settle(() => resolve(known()));
       } else if (message.op === "error") {

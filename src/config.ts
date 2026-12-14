@@ -53,6 +53,19 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): Config {
   };
 }
 
+/**
+ * The address and the token from one lookup. In singleplayer `url` and `token` are getters that each read the
+ * discovery files again, so reading both could pair one world's token with another world's address.
+ */
+export function connection(config: Pick<Config, "url" | "token" | "local">): {
+  url: string;
+  token: string | undefined;
+} {
+  if (!config.local) return { url: config.url, token: config.token };
+  const world = findLocalWorld(config.local.folder);
+  return world ? { url: world.url.replace(/\/+$/, ""), token: world.token } : { url: NO_WORLD_URL, token: undefined };
+}
+
 /** Replaces every occurrence of the token, for anything that might end up in a message. */
 export function redact(text: string, token: string | undefined): string {
   return token ? text.split(token).join("[token]") : text;

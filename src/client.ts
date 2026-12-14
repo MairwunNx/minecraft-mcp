@@ -1,7 +1,7 @@
 import createClient, { type Client } from "openapi-fetch";
 import { type Config, redact } from "./config.js";
 import type { paths } from "./generated/worldapi.js";
-import { findLocalWorld, NO_WORLD } from "./local.js";
+import { findLocalWorld, loopbackUrl, NO_WORLD } from "./local.js";
 
 export type WorldApi = Client<paths>;
 
@@ -56,7 +56,9 @@ export function createWorldApi(
       const world = findLocalWorld(folder);
       if (!world) throw new NoWorldError();
       const request = input instanceof Request ? input : new Request(input, init);
-      const target = request.url.replace(LOCAL_BASE, world.url.replace(/\/+$/, ""));
+      // Concatenated, not String.replace: a replacement string expands `$'` and `$&`, which could move the host.
+      const target = world.url.replace(/\/+$/, "") + request.url.slice(LOCAL_BASE.length);
+      if (!request.url.startsWith(LOCAL_BASE) || !loopbackUrl(target)) throw new NoWorldError();
       const headers = new Headers(request.headers);
       // The token from the same file as the address: a second lookup could find another world.
       if (world.token) headers.set("Authorization", `Bearer ${world.token}`);

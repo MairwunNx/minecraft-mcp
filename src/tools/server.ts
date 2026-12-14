@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { unwrap, WorldApiError } from "../client.js";
+import { connection } from "../config.js";
 import { waitForEvent } from "../events.js";
 import { findLocalWorld, NO_WORLD } from "../local.js";
 import { diagnose } from "../setup.js";
@@ -142,8 +143,9 @@ export function serverTools(ctx: Context): void {
       // With no singleplayer world open, the socket would go to a placeholder address: say no_world instead.
       const local = ctx.config.local;
       if (local && !findLocalWorld(local.folder)) throw new WorldApiError(0, "no_world", NO_WORLD);
+      // The address and the token from one lookup: another world may open in between.
       return waitForEvent(
-        ctx,
+        connection(ctx.config),
         { types: args.types, player: args.player, world: args.world, timeoutMs: args.timeoutSeconds * 1000 },
         extra.signal,
       );

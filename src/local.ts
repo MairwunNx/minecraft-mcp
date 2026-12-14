@@ -24,19 +24,25 @@ function alive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
-  } catch (error) {
-    // Another user's process answers EPERM: it exists.
-    return (error as NodeJS.ErrnoException).code === "EPERM";
+  } catch {
+    // EPERM means the pid belongs to another user: the game runs as this one, so the file is stale.
+    return false;
   }
 }
 
 /** Hosts a discovery file may name: a file is anyone's to write, so it must not send calls and the token off this machine. */
 const LOOPBACK = new Set(["127.0.0.1", "[::1]", "localhost"]);
 
-function loopbackUrl(text: string): boolean {
+export function loopbackUrl(text: string): boolean {
   try {
     const url = new URL(text);
-    return (url.protocol === "http:" || url.protocol === "https:") && LOOPBACK.has(url.hostname.toLowerCase());
+    return (
+      (url.protocol === "http:" || url.protocol === "https:") &&
+      LOOPBACK.has(url.hostname.toLowerCase()) &&
+      // A user name or password has no use here, and a `$` in one could rewrite the address where it's used.
+      url.username === "" &&
+      url.password === ""
+    );
   } catch {
     return false;
   }
