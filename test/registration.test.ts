@@ -187,7 +187,8 @@ describe("instructions", () => {
     const config = { url: "http://x/api/v1", readOnly: false } as Parameters<typeof instructions>[0];
     const viewer = instructions(config, new Set(VIEWER));
     expect(viewer).toContain("send chat messages");
-    expect(viewer).toContain("admin or owner group");
+    expect(viewer).toContain("only owner changes files and runs shell commands");
+    expect(instructions(config, new Set(ADMIN))).toContain("run shell commands on the host");
     expect(instructions(config, new Set(OWNER))).not.toContain("This token can't");
     expect(instructions({ ...config, readOnly: true }, new Set(OWNER))).toContain("Read-only mode is on");
   });

@@ -6,8 +6,8 @@ export const VERSION: string = (
   JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }
 ).version;
 
-/** The oldest WorldAPI whose endpoints match the generated client: get_events' words and private messages need 4.7.0. */
-export const MIN_WORLDAPI = "4.7.0";
+/** The oldest WorldAPI whose endpoints match the generated client: host:execute and the file endpoints need 4.9.0. */
+export const MIN_WORLDAPI = "4.9.0";
 
 /** Compares two x.y.z versions; anything that isn't one (a dev build) counts as new enough. */
 export function olderThan(version: string, minimum: string): boolean {
@@ -40,7 +40,7 @@ export async function checkWorldApi(api: WorldApi, log: (line: string) => void):
     const version = data?.worldApiVersion;
     if (version && olderThan(version, MIN_WORLDAPI))
       log(
-        `WorldAPI ${version} is older than ${MIN_WORLDAPI}, which this server expects; update the plugin, or some tools will fail`,
+        `WorldAPI ${version} is older than ${MIN_WORLDAPI}, which this server expects. Update WorldAPI on the server, or some tools will fail`,
       );
     return { version, platform: data?.platform ?? (data ? "paper" : undefined), side: data?.side };
   } catch {

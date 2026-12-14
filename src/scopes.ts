@@ -21,6 +21,7 @@ export const PERMISSIONS = [
   "tokens:manage",
   "webhooks:manage",
   "code",
+  "host:execute",
 ] as const;
 
 export type Scope = (typeof PERMISSIONS)[number];
@@ -28,8 +29,11 @@ export type Scope = (typeof PERMISSIONS)[number];
 /** What a tool needs: one permission, every one of a list, any one of a list, or nothing at all. */
 export type Need = Scope | { all: Scope[] } | { any: Scope[] } | "none";
 
-/** What a singleplayer world's own token has: WorldAPI's admin group, everything but files:write and code. */
-export const LOCAL: Scope[] = PERMISSIONS.filter((scope) => scope !== "files:write" && scope !== "code");
+/** What only WorldAPI's owner group has by default: admin gets everything else. */
+export const OWNER_ONLY: readonly Scope[] = ["files:write", "code", "host:execute"];
+
+/** What a singleplayer world's own token has: WorldAPI's admin group. */
+export const LOCAL: Scope[] = PERMISSIONS.filter((scope) => !OWNER_ONLY.includes(scope));
 
 /** What anonymous clients may ever have, and the guess when the WebSocket doesn't answer. */
 export const ANONYMOUS: Scope[] = ["server:read", "players:read", "events:read"];
@@ -263,5 +267,6 @@ export const MISSING: [Scope, string][] = [
   ["logs:read", "read the console or log files"],
   ["files:read", "read server and plugin configs"],
   ["files:write", "change configs"],
+  ["host:execute", "run shell commands on the host, or add, replace, or delete plugin and mod jars"],
   ["webhooks:manage", "connect Discord, Slack, Telegram, Teams, or Google Chat through webhooks"],
 ];

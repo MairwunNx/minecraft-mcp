@@ -61,7 +61,12 @@ async function main(): Promise<void> {
       ? `No singleplayer world with WorldAPI is open yet. Tools will reach the next one opened (${config.local?.folder})`
       : `WorldAPI ${found.version ?? "(version unknown)"} on ${found.platform ?? "paper"} at ${config.url}; permissions: ${[...scopes].join(", ") || "none"}${config.readOnly ? ". Read-only" : ""}`,
   );
-  const where = { platform: found.platform, side: found.side, local: config.local !== undefined };
+  const where = {
+    platform: found.platform,
+    side: found.side,
+    local: config.local !== undefined,
+    version: found.version,
+  };
   // One store for every session: a token changed in WorldAPI's panel, or another singleplayer world, needs no restart.
   const permissions = new Permissions(scopes, config, log);
   permissions.start();

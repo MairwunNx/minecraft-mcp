@@ -32,6 +32,7 @@ describe("instructions and prompts", () => {
     const texts = [
       instructions(config, new Set(), { platform: "paper" }),
       instructions(config, new Set(), { local: true, side: "integrated" }),
+      instructions(config, new Set(), { platform: "paper", version: "4.8.0" }),
     ];
     for (const prompt of (await client.listPrompts()).prompts) {
       const args = Object.fromEntries((prompt.arguments ?? []).map((arg) => [arg.name, "x"]));
@@ -42,5 +43,7 @@ describe("instructions and prompts", () => {
     const missing = [...named].filter((name) => !NOT_TOOLS.has(name) && !built.tools.includes(name));
     expect(missing).toEqual([]);
     for (const gone of ["get_audit_log", "force_load_chunk"]) expect(named).not.toContain(gone);
+    expect(texts[2]).toContain("older than 4.9.0");
+    expect(texts[0]).not.toContain("older than");
   });
 });

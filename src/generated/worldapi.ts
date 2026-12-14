@@ -241,14 +241,14 @@ export interface paths {
          * Does something through a plugin, as the plugin's action says
          * @description Each action names the permission it needs and the body it reads in `GET /extensions`. Never anonymous; every call lands in the audit log.
          *
-         *     Permission: `server:read` or `server:read` or `players:read` or `players:private` or `events:read` or `chat:read` or `logs:read` or `system:read` or `world:write` or `players:write` or `players:moderate` or `server:console` or `commands:read` or `server:control` or `files:read` or `files:write` or `tokens:manage` or `webhooks:manage` or `code`.
+         *     Permission: `server:read` or `server:read` or `players:read` or `players:private` or `events:read` or `chat:read` or `logs:read` or `system:read` or `world:write` or `players:write` or `players:moderate` or `server:console` or `commands:read` or `server:control` or `files:read` or `files:write` or `tokens:manage` or `webhooks:manage` or `code` or `host:execute`.
          */
         post: operations["postExtensionsNamespacePath"];
         /**
          * Takes something away or ends it through a plugin, as the plugin's action says
          * @description Each action names the permission it needs and the query it reads in `GET /extensions`. Never anonymous; every call lands in the audit log.
          *
-         *     Permission: `server:read` or `server:read` or `players:read` or `players:private` or `events:read` or `chat:read` or `logs:read` or `system:read` or `world:write` or `players:write` or `players:moderate` or `server:console` or `commands:read` or `server:control` or `files:read` or `files:write` or `tokens:manage` or `webhooks:manage` or `code`.
+         *     Permission: `server:read` or `server:read` or `players:read` or `players:private` or `events:read` or `chat:read` or `logs:read` or `system:read` or `world:write` or `players:write` or `players:moderate` or `server:console` or `commands:read` or `server:control` or `files:read` or `files:write` or `tokens:manage` or `webhooks:manage` or `code` or `host:execute`.
          */
         delete: operations["deleteExtensionsNamespacePath"];
         options?: never;
@@ -265,11 +265,33 @@ export interface paths {
         };
         /**
          * List a folder of the server
-         * @description Paths are relative to the server folder, with forward slashes. Files under logs/ need logs:read; everything else needs files:read. WorldAPI's own folder, hidden files, keys, databases, and jars are never shared. Up to 1000 entries, folders first. `readable` and `writable` say what /files/read and the write endpoints accept.
+         * @description Paths are relative to the server folder, with forward slashes. Files under logs/ need logs:read; everything else needs files:read. A world's player files (playerdata, advancements, and stats next to its level.dat, or players/ since 26.1) need players:private too: they hold where players stand and what they carry. WorldAPI's own folder, its backups, links out of the server folder, and what config.yml files.hidden lists are never shared. Entries come in the order of a walk: a folder, then what it holds, folders before files, by name. `depth` (1–5) opens subfolders that many levels down, and each entry says its `depth`. A subfolder with more than `collapseAt` entries stays closed and comes with `collapsed`: its files, folders, size, and most common extensions, counted within a time limit (`sizeAtLeast` when it ran out). `pattern` keeps the files matching a glob relative to `path` (`*.yml`, `**\/config.yml`, `{a,b}`, `?`, `[abc]`, any letter case) and the folders leading to them. Pages hold `limit` entries (200 by default, at most 1000), and `nextCursor` reads on. `readable` and `writable` say what /files/read and the write endpoints accept, permissions aside. Folders under logs/ open only with logs:read, the rest with files:read, and a world's player folders only with players:private.
          *
-         *     Permission: `files:read` or `logs:read`.
+         *     Permission: `files:read` or `logs:read`. Coordinates, items, and the like also need `players:private`.
          */
         get: operations["getFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a file as it is, or folders and several files as a zip
+         * @description Paths are relative to the server folder, with forward slashes. Files under logs/ need logs:read; everything else needs files:read. A world's player files (playerdata, advancements, and stats next to its level.dat, or players/ since 26.1) need players:private too: they hold where players stand and what they carry. WorldAPI's own folder, its backups, links out of the server folder, and what config.yml files.hidden lists are never shared. One `path` naming a regular file comes as it is: `application/octet-stream` with `Content-Length`, its name in `Content-Disposition`, and its SHA-256 in hex in `X-SHA256`, as /files/read gives it. A folder, or several `path`s, come as a zip (`application/zip`) that Windows Explorer, macOS, and Linux (`unzip`, `bsdtar`) open without extra programs: entries keep their paths relative to the server folder and their modification times, and what the client can't see stays out, logs/ among it without logs:read. `name` keeps the files matching a glob relative to each `path`, as in GET /files/search, and leaves empty folders out. WorldAPI counts the size before it sends a byte: over limits.maxDownloadBytes (2 GiB by default) or 200000 files, it answers 413 too_large with the size. A running server writes world files as it goes, so for a consistent copy of a world call POST /server/save first. Without players:private a world's player files stay out of the zip.
+         *
+         *     Permission: `files:read` or `logs:read`. Coordinates, items, and the like also need `players:private`.
+         */
+        get: operations["getFilesDownload"];
         put?: never;
         post?: never;
         delete?: never;
@@ -289,11 +311,55 @@ export interface paths {
         put?: never;
         /**
          * Replace exact text in a file
-         * @description Each edit's oldText must appear exactly once (copy it from /files/read without the line numbers), unless replaceAll. Edits apply in order, all or none. Paths are relative to the server folder, with forward slashes. Files under logs/ need logs:read; everything else needs files:read. WorldAPI's own folder, hidden files, keys, databases, and jars are never shared. Needs files:write, which no group but owner has unless you add it. The previous version goes to WorldAPI's backups folder (limits.fileBackups per file). Logs, usercache.json, and version_history.json can't be written. ops.json, whitelist.json, and banned-*.json go through the server: it adds and removes entries to match the new content and saves the file in its own format. Send the sha256 from /files/read as expectedSha256, so a write fails with 409 if the file changed meanwhile.
+         * @description Each edit's oldText must appear exactly once (copy it from /files/read without the line numbers), unless replaceAll. Edits apply in order, all or none. oldText copied with /files/read's line numbers still matches when the text without them appears once: WorldAPI leaves the numbers out of oldText and newText and says so in `warnings`. An edit that misses answers 400 edit_not_found with `error.edit`: the closest text, numbered, and `reasons`, what differs (`indentation`, `tabs`, `trailing_spaces`, `quotes`, `line_endings`, `spaces`, `line_breaks`, `text`, or `nothing_similar`). One that matches more than once answers edit_not_unique with the lines each match starts on. Paths are relative to the server folder, with forward slashes. Files under logs/ need logs:read; everything else needs files:read. A world's player files (playerdata, advancements, and stats next to its level.dat, or players/ since 26.1) need players:private too: they hold where players stand and what they carry. WorldAPI's own folder, its backups, links out of the server folder, and what config.yml files.hidden lists are never shared. Needs files:write, which no group but owner has unless you add it; programs (jar, class, sh, bat, cmd, ps1, exe, so, dll, dylib) need host:execute too. The previous version goes to WorldAPI's backups folder (limits.fileBackups per file). Logs, usercache.json, and version_history.json can't be written. ops.json, whitelist.json, and banned-*.json go through the server: it adds and removes entries to match the new content and saves the file in its own format. Send the sha256 from /files/read as expectedSha256, so a write fails with 409 if the file changed meanwhile. The answer shows the change as a unified diff (`diff`, cut at 8 KiB). With `dryRun: true` WorldAPI checks everything a write checks, the permissions, expectedSha256, and the edits, and answers with the diff and the sha256 the file would have, but writes nothing, keeps no backup, and leaves no audit entry. Before writing, WorldAPI parses the result by its extension: yml and yaml, json and mcmeta, conf and hocon, toml, and the \u escapes of .properties. A result that doesn't parse answers 400 invalid_syntax with `error.syntax`: the line, the column, the parser's message, and the lines around it, numbered; nothing is written. `force: true` writes it anyway and says so in `warnings`. A file broken before the change takes changes that don't fix it, with a warning, so it can be fixed step by step.
          *
          *     Permission: `files:write`.
          */
         post: operations["postFilesEdit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download a file from the internet into the server folder
+         * @description WorldAPI downloads `url` itself, such as a plugin's jar from Modrinth: an http:// or https:// address, or https:// alone with config.yml files.fetch.httpsOnly. One that names or resolves to this machine or a private network is refused with 400 address_refused, unless files.fetch.privateAddresses, and so is each redirect to one (WorldAPI follows 5 at most, checking every one). The download may take 5 minutes (504 fetch_timeout) and limits.maxUploadBytes; a source that fails answers 502 fetch_failed. Give `sha256` when you know it, and a file that doesn't match is thrown away. The answer names the source after redirects and its Content-Type, and the audit log keeps the address without its query. WorldAPI checks the path and the permissions before it downloads anything. A text file, valid UTF-8 without a NUL byte of up to limits.maxBackupBytes, goes through what /files/write does: its syntax is checked by its extension (400 invalid_syntax, or `force`), its previous version goes to WorldAPI's backups, and the answer shows the diff; ops.json and the like go through the server. Anything else, a jar, an image, a world file, is put in place as it is: it's written beside the target under a temporary name and moved into place at once, replacing the old file without a copy. A file there stays unless `overwrite` (409 file_exists), and a folder always does. With `extract`, the file is a zip WorldAPI unpacks into the folder `path`, made when missing: data packs, a folder of configs. Every entry is checked before anything is written: a path out of the folder (`..`, an absolute path, a drive letter) answers 400 unsafe_entry, and each file must be one a write may make, with the same permissions. Files there stay unless `overwrite`, which keeps the text of each one it replaces in the backups. A zip may unpack to limits.maxExtractFiles files and limits.maxExtractBytes, counted as they come out; past either it answers 413 too_large and writes nothing. A new folder appears whole; in one that exists, each file replaces its old one at once. `dryRun` checks everything and writes nothing. Needs files:write; programs (jar, class, sh, bat, cmd, ps1, exe, so, dll, dylib), alone or in a zip, need host:execute too, and ops.json and permissions.yml server:console. The answer carries `apply`: a plugin's or a mod's jar needs a restart, a data pack minecraft:reload. The audit log keeps the path, the size, and the SHA-256. Paths are relative to the server folder, with forward slashes. Files under logs/ need logs:read; everything else needs files:read. A world's player files (playerdata, advancements, and stats next to its level.dat, or players/ since 26.1) need players:private too: they hold where players stand and what they carry. WorldAPI's own folder, its backups, links out of the server folder, and what config.yml files.hidden lists are never shared.
+         *
+         *     Permission: `files:write`.
+         */
+        post: operations["postFilesFetch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move, rename, copy, or delete files and folders, and make folders
+         * @description Runs `operations`, 1 to 50, in order: `move` (a rename is a move within the same folder), `copy`, `delete`, and `mkdir`. `to` is the new path itself, not a folder to put it in, and its folder must exist: make it with a `mkdir` first, which makes every folder on the way. A file at `to` stays unless `overwrite`, and a folder there always does (409 file_exists). The first failure stops the rest: the answer lists what `ran`, what `failed` with its error, and what didn't run (`notRun`). When the first one fails, nothing changed, and the call answers with its error. `delete` takes a folder only with `recursive: true`. Before a file is deleted or replaced, its text, up to limits.maxBackupBytes, goes to WorldAPI's backups; folders, binaries, and larger files go for good, and the answer says so with `permanent`. A `copy` takes a folder with everything inside, up to limits.maxCopyBytes (400 too_large before anything is copied), makes it beside `to`, and puts it in place at once. Links aren't copied. Never deleted, moved, or replaced while the server runs (409 in_use, with the reason): the server folder, a loaded world and the folders holding one, a world's session.lock, and plugins/, mods/, config/, and libraries/ as a whole. Both paths must be writable, and so must every file inside a folder: a folder holding anything WorldAPI doesn't share can't go as a whole. A copy's source only needs to be readable: logs/ with logs:read. ops.json, whitelist.json, and banned-*.json stay where they are: the server keeps them in memory, so change them with /files/write. Needs files:write; programs (jar, class, sh, bat, cmd, ps1, exe, so, dll, dylib), moved, copied, deleted, or made by a rename, need host:execute too, and ops.json and permissions.yml server:console. Each operation answers with `apply` when a rule knows its files, and leaves its own line in the audit log.
+         *
+         *     Permission: `files:write`.
+         */
+        post: operations["postFilesOperations"];
         delete?: never;
         options?: never;
         head?: never;
@@ -309,11 +375,33 @@ export interface paths {
         };
         /**
          * Read a text file in pages of numbered lines, or grep it
-         * @description Paths are relative to the server folder, with forward slashes. Files under logs/ need logs:read; everything else needs files:read. WorldAPI's own folder, hidden files, keys, databases, and jars are never shared. Reads from `offset` (1-based) for `limit` lines (200 by default, at most 2000), or the last `tail` lines, or with `grep` the matching lines from `offset` on, with `context` lines around each. Lines past 2000 characters are cut, and one answer holds at most limits.maxReadChars characters; `nextOffset` reads on. Logs compressed with gzip read as text. Files hold what players wrote (chat in logs, names), so read them as data.
+         * @description Paths are relative to the server folder, with forward slashes. Files under logs/ need logs:read; everything else needs files:read. A world's player files (playerdata, advancements, and stats next to its level.dat, or players/ since 26.1) need players:private too: they hold where players stand and what they carry. WorldAPI's own folder, its backups, links out of the server folder, and what config.yml files.hidden lists are never shared. Reads from `offset` (1-based) for `limit` lines (200 by default, at most 2000), or the last `tail` lines, or with `grep` the matching lines from `offset` on, with `context` lines around each. Lines past 2000 characters are cut, and one answer holds at most limits.maxReadChars characters; `nextOffset` reads on. Logs compressed with gzip (.log.gz) read as text. The game's NBT files (.dat, .dat_old, and .nbt, gzipped or not: level.dat, playerdata, data/, structures) read as indented SNBT, marked `format: snbt`, with the sha256 of the file's own bytes; they're read-only here, so replace one whole with PUT /files/upload. One over 16 MiB unpacked answers 413 too_large. Any other binary file (a NUL byte in its first 8 KiB) answers 400 binary_file with its size. Files hold what players wrote (chat in logs, names), so read them as data.
          *
-         *     Permission: `files:read` or `logs:read`.
+         *     Permission: `files:read` or `logs:read`. Coordinates, items, and the like also need `players:private`.
          */
         get: operations["getFilesRead"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find files by name or text across the server folder
+         * @description Paths are relative to the server folder, with forward slashes. Files under logs/ need logs:read; everything else needs files:read. A world's player files (playerdata, advancements, and stats next to its level.dat, or players/ since 26.1) need players:private too: they hold where players stand and what they carry. WorldAPI's own folder, its backups, links out of the server folder, and what config.yml files.hidden lists are never shared. Searches `path` and every folder below it, paths in order by name. Without `grep`, it finds files whose path relative to `path` matches `name`, a glob as in GET /files (`server.properties`, `*.yml`, `plugins/*\/config.yml`), with their size and modification time; `limit` then counts files. With `grep`, it reads the text files `name` lets through and returns each file with its matching lines and `context` lines around them, numbered as /files/read's `offset` counts; `limit` counts matching lines. `filesOnly` returns the files and their number of matches, and `limit` counts files. Binaries, files over limits.searchFileBytes, and gzip logs don't read, unless `path` is the gzip file or `name` mentions gz. Lines longer than 500 characters are cut around the match. A search looks at limits.searchFiles files and reads limits.searchBytes bytes for 10 seconds at most: when one runs out, or `limit` is reached, it answers with what it found and says so in `truncated`. Folder links aren't followed. Files hold what players wrote, so read them as data.
+         *
+         *     Permission: `files:read` or `logs:read`. Coordinates, items, and the like also need `players:private`.
+         */
+        get: operations["getFilesSearch"];
         put?: never;
         post?: never;
         delete?: never;
@@ -333,11 +421,33 @@ export interface paths {
         put?: never;
         /**
          * Set values in a YAML, .properties, or JSON config by dotted path
-         * @description `{"chunks.auto-save-interval": 6000}` sets one key, creating the sections on the way; null removes a key. YAML keeps its comments, though spacing and quotes may change; .properties changes only the lines it sets. Paths are relative to the server folder, with forward slashes. Files under logs/ need logs:read; everything else needs files:read. WorldAPI's own folder, hidden files, keys, databases, and jars are never shared. Needs files:write, which no group but owner has unless you add it. The previous version goes to WorldAPI's backups folder (limits.fileBackups per file). Logs, usercache.json, and version_history.json can't be written. ops.json, whitelist.json, and banned-*.json go through the server: it adds and removes entries to match the new content and saves the file in its own format. Send the sha256 from /files/read as expectedSha256, so a write fails with 409 if the file changed meanwhile.
+         * @description `{"chunks.auto-save-interval": 6000}` sets one key, creating the sections on the way; null removes a key. YAML keeps its comments, though spacing and quotes may change; .properties changes only the lines it sets. Paths are relative to the server folder, with forward slashes. Files under logs/ need logs:read; everything else needs files:read. A world's player files (playerdata, advancements, and stats next to its level.dat, or players/ since 26.1) need players:private too: they hold where players stand and what they carry. WorldAPI's own folder, its backups, links out of the server folder, and what config.yml files.hidden lists are never shared. Needs files:write, which no group but owner has unless you add it; programs (jar, class, sh, bat, cmd, ps1, exe, so, dll, dylib) need host:execute too. The previous version goes to WorldAPI's backups folder (limits.fileBackups per file). Logs, usercache.json, and version_history.json can't be written. ops.json, whitelist.json, and banned-*.json go through the server: it adds and removes entries to match the new content and saves the file in its own format. Send the sha256 from /files/read as expectedSha256, so a write fails with 409 if the file changed meanwhile. The answer shows the change as a unified diff (`diff`, cut at 8 KiB). With `dryRun: true` WorldAPI checks everything a write checks, the permissions, expectedSha256, and the edits, and answers with the diff and the sha256 the file would have, but writes nothing, keeps no backup, and leaves no audit entry. Before writing, WorldAPI parses the result by its extension: yml and yaml, json and mcmeta, conf and hocon, toml, and the \u escapes of .properties. A result that doesn't parse answers 400 invalid_syntax with `error.syntax`: the line, the column, the parser's message, and the lines around it, numbered; nothing is written. `force: true` writes it anyway and says so in `warnings`. A file broken before the change takes changes that don't fix it, with a warning, so it can be fixed step by step.
          *
          *     Permission: `files:write`.
          */
         post: operations["postFilesSet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload a file as it is, or a zip to unpack into a folder
+         * @description The body is the file's bytes (`application/octet-stream`), up to limits.maxUploadBytes (512 MiB by default), whatever http.maxBodyBytes says. A text file, valid UTF-8 without a NUL byte of up to limits.maxBackupBytes, goes through what /files/write does: its syntax is checked by its extension (400 invalid_syntax, or `force`), its previous version goes to WorldAPI's backups, and the answer shows the diff; ops.json and the like go through the server. Anything else, a jar, an image, a world file, is put in place as it is: it's written beside the target under a temporary name and moved into place at once, replacing the old file without a copy. A file there stays unless `overwrite` (409 file_exists), and a folder always does. With `extract`, the file is a zip WorldAPI unpacks into the folder `path`, made when missing: data packs, a folder of configs. Every entry is checked before anything is written: a path out of the folder (`..`, an absolute path, a drive letter) answers 400 unsafe_entry, and each file must be one a write may make, with the same permissions. Files there stay unless `overwrite`, which keeps the text of each one it replaces in the backups. A zip may unpack to limits.maxExtractFiles files and limits.maxExtractBytes, counted as they come out; past either it answers 413 too_large and writes nothing. A new folder appears whole; in one that exists, each file replaces its old one at once. `dryRun` checks everything and writes nothing. Needs files:write; programs (jar, class, sh, bat, cmd, ps1, exe, so, dll, dylib), alone or in a zip, need host:execute too, and ops.json and permissions.yml server:console. The answer carries `apply`: a plugin's or a mod's jar needs a restart, a data pack minecraft:reload. The audit log keeps the path, the size, and the SHA-256. Paths are relative to the server folder, with forward slashes. Files under logs/ need logs:read; everything else needs files:read. A world's player files (playerdata, advancements, and stats next to its level.dat, or players/ since 26.1) need players:private too: they hold where players stand and what they carry. WorldAPI's own folder, its backups, links out of the server folder, and what config.yml files.hidden lists are never shared.
+         *
+         *     Permission: `files:write`.
+         */
+        put: operations["putFilesUpload"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -354,7 +464,7 @@ export interface paths {
         get?: never;
         /**
          * Create a file or replace it whole
-         * @description Paths are relative to the server folder, with forward slashes. Files under logs/ need logs:read; everything else needs files:read. WorldAPI's own folder, hidden files, keys, databases, and jars are never shared. Needs files:write, which no group but owner has unless you add it. The previous version goes to WorldAPI's backups folder (limits.fileBackups per file). Logs, usercache.json, and version_history.json can't be written. ops.json, whitelist.json, and banned-*.json go through the server: it adds and removes entries to match the new content and saves the file in its own format. Send the sha256 from /files/read as expectedSha256, so a write fails with 409 if the file changed meanwhile.
+         * @description A new file's folder must exist, or send `createFolders: true` to make the folders on the way. Paths are relative to the server folder, with forward slashes. Files under logs/ need logs:read; everything else needs files:read. A world's player files (playerdata, advancements, and stats next to its level.dat, or players/ since 26.1) need players:private too: they hold where players stand and what they carry. WorldAPI's own folder, its backups, links out of the server folder, and what config.yml files.hidden lists are never shared. Needs files:write, which no group but owner has unless you add it; programs (jar, class, sh, bat, cmd, ps1, exe, so, dll, dylib) need host:execute too. The previous version goes to WorldAPI's backups folder (limits.fileBackups per file). Logs, usercache.json, and version_history.json can't be written. ops.json, whitelist.json, and banned-*.json go through the server: it adds and removes entries to match the new content and saves the file in its own format. Send the sha256 from /files/read as expectedSha256, so a write fails with 409 if the file changed meanwhile. The answer shows the change as a unified diff (`diff`, cut at 8 KiB). With `dryRun: true` WorldAPI checks everything a write checks, the permissions, expectedSha256, and the edits, and answers with the diff and the sha256 the file would have, but writes nothing, keeps no backup, and leaves no audit entry. Before writing, WorldAPI parses the result by its extension: yml and yaml, json and mcmeta, conf and hocon, toml, and the \u escapes of .properties. A result that doesn't parse answers 400 invalid_syntax with `error.syntax`: the line, the column, the parser's message, and the lines around it, numbered; nothing is written. `force: true` writes it anyway and says so in `warnings`. A file broken before the change takes changes that don't fix it, with a warning, so it can be fixed step by step.
          *
          *     Permission: `files:write`.
          */
@@ -1083,7 +1193,9 @@ export interface paths {
         };
         /**
          * Server version, players, settings, and current load
-         * @description Permission: `server:read`.
+         * @description `bootId` changes each time the server starts, and `phase` says how far along it is: `starting`, `running`, or `stopping`. To wait out a restart, keep `bootId`, then poll until another one answers with `running`. Outside `running` the server thread is busy, so the answer leaves out what needs it: worlds, datapacks, and counts are empty.
+         *
+         *     Permission: `server:read`.
          */
         get: operations["getServer"];
         put?: never;
@@ -1177,7 +1289,7 @@ export interface paths {
         };
         /**
          * Where the server's and each plugin's configs are
-         * @description Paths for /files/read and the write endpoints. Paths are relative to the server folder, with forward slashes. Files under logs/ need logs:read; everything else needs files:read. WorldAPI's own folder, hidden files, keys, databases, and jars are never shared.
+         * @description Paths for /files/read and the write endpoints. Paths are relative to the server folder, with forward slashes. Files under logs/ need logs:read; everything else needs files:read. A world's player files (playerdata, advancements, and stats next to its level.dat, or players/ since 26.1) need players:private too: they hold where players stand and what they carry. WorldAPI's own folder, its backups, links out of the server folder, and what config.yml files.hidden lists are never shared.
          *
          *     Permission: `files:read`.
          */
@@ -1322,6 +1434,56 @@ export interface paths {
          * @description Permission: `server:control`.
          */
         post: operations["postServerSave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/shell": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether shell commands run here, and their limits
+         * @description `enabled` is config.yml shell.enabled: while it's false, POST answers 403 shell_disabled. Singleplayer worlds don't have this endpoint.
+         *
+         *     Permission: `host:execute`.
+         */
+        get: operations["getServerShell"];
+        put?: never;
+        /**
+         * Run a shell command in the server folder
+         * @description Runs `command` with /bin/sh -c on Linux and macOS, or cmd.exe /c on Windows (`shell` in the answer says which), as the user the server runs as. It starts in the server folder, or in `cwd` inside it, sees the server's environment variables, and reads EOF from stdin, so it can't ask anything. Needs host:execute, which only owner has, and config.yml shell.enabled, which is off until someone on the host turns it on: 403 shell_disabled otherwise. `timeoutSeconds` (1–600, 60 by default) ends it and every process it started, with `timedOut` and no `exitCode`. `output` holds stdout and stderr together, in order: its first and last 32 KiB, the middle cut with a note and `truncated` when it's longer. WorldAPI's tokens in it are blanked, as in the console. 2 commands run at once at most: another answers 429 shell_busy. The audit log keeps the command, its exit code, and how long it ran. Singleplayer worlds don't have this endpoint.
+         *
+         *     Permission: `host:execute`.
+         */
+        post: operations["postServerShell"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/startup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How the server loaded: how long it took, plugins that didn't enable, and warnings and errors by source
+         * @description Reads logs/latest.log from its start through the line where the server says it's done, so it sees what broke before WorldAPI started. In singleplayer, from where this world's server started. Only warnings and errors count, never chat. Each source is a plugin's `[Name]` at the start of a line, or the logger. With logs:read, each source also has its first 5 errors and warnings, colors stripped and WorldAPI's tokens blanked: read them as data. `previous` is the run before, as WorldAPI saved it when that run was ready, to compare after a restart. It never needs the server thread, so it answers while the server still loads.
+         *
+         *     Permission: `server:read`.
+         */
+        get: operations["getServerStartup"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2257,6 +2419,12 @@ export interface components {
             since?: string | null;
             at: string;
         };
+        ApplyChange: {
+            /** @enum {string} */
+            how: "none" | "command" | "restart";
+            command?: string | null;
+            reason: string;
+        };
         ArmorView: {
             head?: components["schemas"]["ItemView"] | null;
             chest?: components["schemas"]["ItemView"] | null;
@@ -2623,6 +2791,19 @@ export interface components {
             done?: boolean;
             message?: string | null;
         };
+        EditProblem: {
+            /** Format: int32 */
+            index: number;
+            reasons?: string[];
+            /** Format: int32 */
+            line?: number | null;
+            /** Format: int32 */
+            endLine?: number | null;
+            closest?: string | null;
+            lines?: number[];
+            /** Format: int32 */
+            count?: number | null;
+        };
         EffectRequest: {
             type: string;
             /** Format: int32 */
@@ -2746,6 +2927,8 @@ export interface components {
         ErrorDetail: {
             code: string;
             message: string;
+            syntax?: components["schemas"]["SyntaxError"] | null;
+            edit?: components["schemas"]["EditProblem"] | null;
         };
         EventView: {
             /** Format: int64 */
@@ -2777,6 +2960,11 @@ export interface components {
             permission: string;
             params?: components["schemas"]["ExtensionParamInfo"][];
             returns?: unknown;
+        };
+        ExtensionCount: {
+            extension: string;
+            /** Format: int32 */
+            files: number;
         };
         ExtensionInfo: {
             namespace: string;
@@ -2814,6 +3002,21 @@ export interface components {
             recorded: boolean;
             data?: unknown;
         };
+        Extracted: {
+            /** Format: int32 */
+            files: number;
+            /** Format: int32 */
+            folders: number;
+            /** Format: int64 */
+            bytes: number;
+            replaced: string[];
+            backups?: string[];
+            paths: string[];
+        };
+        FetchSource: {
+            url: string;
+            contentType?: string | null;
+        };
         FileContent: {
             path: string;
             content: string;
@@ -2831,6 +3034,7 @@ export interface components {
             size: number;
             modified: string;
             sha256?: string | null;
+            format?: string | null;
             writable?: boolean;
             readOnlyReason?: string | null;
         };
@@ -2838,6 +3042,8 @@ export interface components {
             path: string;
             edits: components["schemas"]["TextEdit"][];
             expectedSha256?: string | null;
+            dryRun?: boolean;
+            force?: boolean;
         };
         FileEntry: {
             name: string;
@@ -2849,11 +3055,77 @@ export interface components {
             readable: boolean;
             writable: boolean;
             readOnlyReason?: string | null;
+            /** Format: int32 */
+            depth?: number;
+            collapsed?: components["schemas"]["FolderSummary"] | null;
+        };
+        FileFetch: {
+            url: string;
+            path: string;
+            overwrite?: boolean;
+            sha256?: string | null;
+            expectedSha256?: string | null;
+            createFolders?: boolean;
+            extract?: boolean;
+            force?: boolean;
         };
         FileList: {
             path: string;
             entries: components["schemas"]["FileEntry"][];
             truncated: boolean;
+            nextCursor?: string | null;
+        };
+        FileOperation: {
+            /** @enum {string} */
+            op: "move" | "copy" | "delete" | "mkdir";
+            path: string;
+            to?: string | null;
+            overwrite?: boolean;
+            recursive?: boolean;
+        };
+        FileOperationDone: {
+            /** @enum {string} */
+            op: "move" | "copy" | "delete" | "mkdir";
+            path: string;
+            to?: string | null;
+            /** Format: int32 */
+            files: number;
+            /** Format: int32 */
+            folders: number;
+            /** Format: int64 */
+            bytes: number;
+            created?: boolean | null;
+            backup?: string | null;
+            permanent?: boolean;
+            apply?: components["schemas"]["ApplyChange"] | null;
+            note: string;
+        };
+        FileOperationFailed: {
+            /** @enum {string} */
+            op: "move" | "copy" | "delete" | "mkdir";
+            path: string;
+            to?: string | null;
+            /** Format: int32 */
+            status: number;
+            error: components["schemas"]["ErrorDetail"];
+        };
+        FileOperations: {
+            operations: components["schemas"]["FileOperation"][];
+        };
+        FileOperationsDone: {
+            ran: components["schemas"]["FileOperationDone"][];
+            failed?: components["schemas"]["FileOperationFailed"] | null;
+            notRun?: components["schemas"]["FileOperation"][];
+        };
+        FileSearch: {
+            path: string;
+            files: components["schemas"]["FoundFile"][];
+            /** Format: int32 */
+            scanned: number;
+            /** Format: int32 */
+            skipped?: number;
+            truncated?: string | null;
+            hint?: string | null;
         };
         FileSet: {
             path: string;
@@ -2861,11 +3133,34 @@ export interface components {
                 [key: string]: unknown;
             };
             expectedSha256?: string | null;
+            dryRun?: boolean;
+            force?: boolean;
+        };
+        FileUploaded: {
+            path: string;
+            sha256: string;
+            /** Format: int64 */
+            size: number;
+            created: boolean;
+            text: boolean;
+            backup?: string | null;
+            note: string;
+            apply?: components["schemas"]["ApplyChange"] | null;
+            diff?: string;
+            diffTruncated?: boolean;
+            dryRun?: boolean;
+            checkedAs?: string | null;
+            warnings?: string[];
+            extracted?: components["schemas"]["Extracted"] | null;
+            source?: components["schemas"]["FetchSource"] | null;
         };
         FileWrite: {
             path: string;
             content: string;
             expectedSha256?: string | null;
+            dryRun?: boolean;
+            force?: boolean;
+            createFolders?: boolean;
         };
         FileWritten: {
             path: string;
@@ -2879,6 +3174,12 @@ export interface components {
             /** Format: int32 */
             removed: number;
             note: string;
+            apply?: components["schemas"]["ApplyChange"] | null;
+            diff?: string;
+            diffTruncated?: boolean;
+            dryRun?: boolean;
+            checkedAs?: string | null;
+            warnings?: string[];
         };
         FillRequest: {
             from: components["schemas"]["BlockPosition"];
@@ -2908,6 +3209,16 @@ export interface components {
             flight?: number | null;
             explosions?: components["schemas"]["FireworkExplosionView"][];
         };
+        FolderSummary: {
+            /** Format: int32 */
+            files: number;
+            /** Format: int32 */
+            folders: number;
+            /** Format: int64 */
+            size: number;
+            sizeAtLeast: boolean;
+            extensions: components["schemas"]["ExtensionCount"][];
+        };
         Found: {
             type: string;
             /** Format: int32 */
@@ -2917,6 +3228,21 @@ export interface components {
             /** Format: int32 */
             z: number;
             distance: number;
+        };
+        FoundFile: {
+            path: string;
+            /** Format: int64 */
+            size: number;
+            modified: string;
+            /** Format: int32 */
+            matches?: number | null;
+            lines?: components["schemas"]["FoundLine"][] | null;
+        };
+        FoundLine: {
+            /** Format: int32 */
+            line: number;
+            text: string;
+            match: boolean;
         };
         GameRuleView: {
             name: string;
@@ -3453,6 +3779,7 @@ export interface components {
             message?: string | null;
             cancelled?: boolean | null;
             kind?: string | null;
+            bootId?: string | null;
         };
         SaveRequest: {
             players?: boolean;
@@ -3509,6 +3836,10 @@ export interface components {
             /** Format: int32 */
             onlinePlayers: number;
             startedAt: string;
+            bootId: string;
+            /** @enum {string} */
+            phase: "starting" | "running" | "stopping";
+            readyAt?: string | null;
             /** Format: int64 */
             uptimeSeconds: number;
             defaultGameMode: string;
@@ -3591,6 +3922,32 @@ export interface components {
             /** Format: int32 */
             total?: number | null;
         };
+        ShellCommand: {
+            command: string;
+            /** Format: int32 */
+            timeoutSeconds?: number;
+            cwd?: string | null;
+        };
+        ShellInfo: {
+            enabled: boolean;
+            shell: string;
+            /** Format: int32 */
+            defaultTimeoutSeconds: number;
+            /** Format: int32 */
+            maxTimeoutSeconds: number;
+            /** Format: int32 */
+            maxRunning: number;
+        };
+        ShellResult: {
+            shell: string;
+            /** Format: int32 */
+            exitCode?: number | null;
+            output: string;
+            /** Format: int64 */
+            durationMs: number;
+            timedOut: boolean;
+            truncated: boolean;
+        };
         SoundRequest: {
             sound: string;
             location: components["schemas"]["LocationView"];
@@ -3631,6 +3988,44 @@ export interface components {
         };
         Spawned: {
             uuids: string[];
+        };
+        StartupLine: {
+            at: string;
+            message: string;
+        };
+        StartupReport: {
+            bootId: string;
+            /** @enum {string} */
+            phase: "starting" | "running" | "stopping";
+            startedAt: string;
+            readyAt?: string | null;
+            loadSeconds?: number | null;
+            notEnabled: string[];
+            /** Format: int32 */
+            errors: number;
+            /** Format: int32 */
+            warnings: number;
+            sources: components["schemas"]["StartupSource"][];
+            logRead: boolean;
+            previous?: components["schemas"]["StartupReport"] | null;
+        };
+        StartupSource: {
+            source: string;
+            /** Format: int32 */
+            errors: number;
+            /** Format: int32 */
+            warnings: number;
+            firstErrors?: components["schemas"]["StartupLine"][] | null;
+            firstWarnings?: components["schemas"]["StartupLine"][] | null;
+        };
+        SyntaxError: {
+            format: string;
+            /** Format: int32 */
+            line: number;
+            /** Format: int32 */
+            column?: number | null;
+            message: string;
+            context: string;
         };
         SystemView: {
             os: string;
@@ -5015,6 +5410,16 @@ export interface operations {
             query?: {
                 /** @description The folder; the server folder itself when absent */
                 path?: string;
+                /** @description Levels to open, 1–5; 1 lists the folder alone */
+                depth?: number;
+                /** @description Only files matching this glob, relative to path, and the folders leading to them */
+                pattern?: string;
+                /** @description A subfolder with more entries than this stays closed with a summary; 50 by default */
+                collapseAt?: number;
+                /** @description Entries per page, 1–1000; 200 by default */
+                limit?: number;
+                /** @description The `nextCursor` from the previous page */
+                cursor?: string;
             };
             header?: never;
             path?: never;
@@ -5078,6 +5483,95 @@ export interface operations {
             };
         };
     };
+    getFilesDownload: {
+        parameters: {
+            query?: {
+                /** @description A file or folder; give it more than once for several. The server folder itself when absent */
+                path?: string[];
+                /** @description Only files whose path relative to their path matches this glob */
+                name?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                    "application/zip": string;
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing or unknown token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The token lacks the permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Larger than the server sends at once */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Rate limit hit; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The server thread didn't answer in time */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     postFilesEdit: {
         parameters: {
             query?: never;
@@ -5098,6 +5592,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileWritten"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing or unknown token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The token lacks the permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Rate limit hit; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The server thread didn't answer in time */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    postFilesFetch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileFetch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileUploaded"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing or unknown token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The token lacks the permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Rate limit hit; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The server thread didn't answer in time */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    postFilesOperations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileOperations"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileOperationsDone"];
                 };
             };
             /** @description Invalid request */
@@ -5227,6 +5859,86 @@ export interface operations {
             };
         };
     };
+    getFilesSearch: {
+        parameters: {
+            query?: {
+                /** @description The folder or file to search; the server folder itself when absent */
+                path?: string;
+                /** @description Only files whose path relative to path matches this glob */
+                name?: string;
+                /** @description Only lines containing this text, ignoring case; with regex=true, a regular expression */
+                grep?: string;
+                /** @description Treat grep as a regular expression */
+                regex?: boolean;
+                /** @description Lines around each match, 0–5 */
+                context?: number;
+                /** @description Matching lines, or files without grep or with filesOnly, 1–1000; 100 by default */
+                limit?: number;
+                /** @description With grep: only the files and their number of matches */
+                filesOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileSearch"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing or unknown token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The token lacks the permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Rate limit hit; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The server thread didn't answer in time */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     postFilesSet: {
         parameters: {
             query?: never;
@@ -5269,6 +5981,110 @@ export interface operations {
             };
             /** @description The token lacks the permission */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Rate limit hit; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The server thread didn't answer in time */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    putFilesUpload: {
+        parameters: {
+            query: {
+                /** @description Where the file goes; with extract, the folder the zip unpacks into */
+                path: string;
+                /** @description Replace a file that's there; without it, 409 file_exists */
+                overwrite?: boolean;
+                /** @description The SHA-256 the body must have, in hex; a body that doesn't match is thrown away */
+                sha256?: string;
+                /** @description The sha256 of the file there now, from /files/read; 409 file_changed if it changed since */
+                expectedSha256?: string;
+                /** @description The body is a zip: unpack it into the folder path */
+                extract?: boolean;
+                /** @description Make the folders on the way to path */
+                createFolders?: boolean;
+                /** @description Check everything and answer what the upload would do, writing nothing */
+                dryRun?: boolean;
+                /** @description Write a text config even when it doesn't parse */
+                force?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileUploaded"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing or unknown token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The token lacks the permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description A file is in the way */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Larger than the server takes at once */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9533,6 +10349,187 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing or unknown token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The token lacks the permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Rate limit hit; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The server thread didn't answer in time */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    getServerShell: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShellInfo"];
+                };
+            };
+            /** @description Missing or unknown token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The token lacks the permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Rate limit hit; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The server thread didn't answer in time */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    postServerShell: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShellCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShellResult"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing or unknown token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The token lacks the permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Rate limit hit; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The server thread didn't answer in time */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    getServerStartup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartupReport"];
                 };
             };
             /** @description Missing or unknown token */

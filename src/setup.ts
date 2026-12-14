@@ -26,7 +26,7 @@ export const LINKS = {
 } as const;
 
 const TOKEN_HOW =
-  "Make a token for this agent: in the game, an operator runs `/worldapi mcp <name> [group]` and presses the button for this AI client to copy its setup; or in WorldAPI's admin panel (`/worldapi admin` in game opens it), Tokens → New token → AI agent (MCP). Groups: viewer reads, moderator also moderates players, admin runs the server. Then put the token in this MCP server's settings as WORLDAPI_TOKEN and restart the AI client.";
+  "Make a token for this agent: in the game, an operator runs `/worldapi mcp <name> [group]` and presses the button for this AI client to copy its setup; or in WorldAPI's admin panel (`/worldapi admin` in game opens it), Tokens → New token → AI agent (MCP). Groups: viewer reads, moderator also moderates players, admin runs the server, owner also changes files and runs code on the host. Then put the token in this MCP server's settings as WORLDAPI_TOKEN and restart the AI client.";
 
 const URL_HOW =
   "Set WORLDAPI_URL in this MCP server's settings to WorldAPI's address, such as http://localhost:8110/api/v1 on the same machine or https://example.com/worldapi/api/v1 behind a proxy, then restart the AI client.";
@@ -44,6 +44,21 @@ export interface Diagnosis {
   /** What to tell the user, in order. */
   steps: string[];
   links: Record<string, string | readonly string[]>;
+}
+
+/** Whether WorldAPI runs shell commands (GET /server/shell), or undefined when it doesn't say. */
+async function shellEnabled(fetchImpl: typeof fetch, url: string, token: string): Promise<boolean | undefined> {
+  try {
+    const response = await fetchImpl(`${url}/server/shell`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) return undefined;
+    const body = (await response.json().catch(() => undefined)) as { enabled?: unknown } | undefined;
+    return typeof body?.enabled === "boolean" ? body.enabled : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -112,8 +127,9 @@ export async function diagnose(config: Config, fetchImpl: typeof fetch = fetch):
   let state: Diagnosis["state"] = "ready";
   if (worldApi.version && olderThan(worldApi.version, MIN_WORLDAPI)) {
     state = "outdated";
+    const jar = LINKS[worldApi.platform === "fabric" || worldApi.platform === "neoforge" ? worldApi.platform : "paper"];
     steps.push(
-      `WorldAPI ${worldApi.version} is older than ${MIN_WORLDAPI}, which this MCP server expects: update it from ${LINKS.paper[0]}.`,
+      `WorldAPI ${worldApi.version} is older than ${MIN_WORLDAPI}, which this MCP server expects, so newer tools fail. Update it: ${jar.join(" or ")}. The new jar replaces the old one in ${worldApi.platform === "paper" ? "plugins/" : "mods/"}, then a restart.`,
     );
   }
   if (config.token && rejected) {
@@ -130,8 +146,22 @@ export async function diagnose(config: Config, fetchImpl: typeof fetch = fetch):
     );
   } else if (cannot.length) {
     steps.push(
-      `This token can't ${cannot.join("; ")}. If the user wants that, a token from a stronger group (moderator or admin) does it: ${TOKEN_HOW}`,
+      `This token can't ${cannot.join("; ")}. If the user wants that, a token from a stronger group does it: moderator moderates, admin runs the server, and only owner changes files and runs code. ${TOKEN_HOW}`,
     );
+  }
+  // Singleplayer worlds have no shell, and their own token is admin's.
+  const singleplayer = Boolean(config.local) || worldApi.side === "integrated";
+  if (!singleplayer && config.token && !rejected) {
+    // A weaker token hears about owner in the line above: the shell is a question once the server is the user's to run.
+    if (!scopes.has("host:execute")) {
+      if (scopes.has("server:console"))
+        steps.push(
+          "Shell commands on the host, and adding, replacing, or deleting jars and other programs (plugins, mods), need the host:execute permission. Only the owner group has it: treat such a token like SSH access to the machine. Shell commands also need shell.enabled: true in WorldAPI's config.yml on the host.",
+        );
+    } else if ((await shellEnabled(fetchImpl, url, config.token)) === false)
+      steps.push(
+        "The token has host:execute, but shell commands are off. Someone on the host sets shell.enabled: true in WorldAPI's config.yml (plugins/WorldAPI/config.yml on Paper, config/worldapi/config.yml on Fabric and NeoForge), then runs /worldapi reload.",
+      );
   }
   if (config.readOnly)
     steps.push(

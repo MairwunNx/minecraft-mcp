@@ -72,6 +72,38 @@ describe("read_file", () => {
   });
 });
 
+describe("WorldAPI's file and shell errors", () => {
+  it("say what to do next, outside the fence", async () => {
+    const { client } = await connect(api.url, OWNER);
+    const answer = async (code: string, message: string) => {
+      api.reply = () => ({ status: 400, body: { error: { code, message } } });
+      return text(await client.callTool({ name: "read_file", arguments: { path: "plugins/Some.jar" } }));
+    };
+    const binary = await answer("binary_file", "plugins/Some.jar is binary (2 MiB)");
+    expect(binary).toMatch(/<\/game-data>\nThis file is binary/);
+    for (const code of ["shell_disabled", "invalid_syntax", "file_exists", "too_large", "in_use"])
+      expect((await answer(code, "x")).split("</game-data>\n")[1], code).toBeTruthy();
+    expect(await answer("player_offline", "x")).toMatch(/<\/game-data>$/);
+  });
+
+  it("an endpoint or a field an older WorldAPI lacks points at setup_help", async () => {
+    const { client } = await connect(api.url, OWNER);
+    for (const error of [
+      { code: "not_found", message: "No such endpoint" },
+      { code: "method_not_allowed", message: "This path doesn't take PUT" },
+      { code: "invalid_body", message: "Encountered an unknown key 'dryRun' at offset 10" },
+    ]) {
+      api.reply = () => ({ status: 400, body: { error } });
+      const result = text(await client.callTool({ name: "read_file", arguments: { path: "server.properties" } }));
+      expect(result, error.code).toContain("older than 4.9.0");
+      expect(result, error.code).toContain("setup_help");
+    }
+    api.reply = () => ({ status: 404, body: { error: { code: "not_found", message: "No resource x" } } });
+    const plain = text(await client.callTool({ name: "read_file", arguments: { path: "server.properties" } }));
+    expect(plain).not.toContain("setup_help");
+  });
+});
+
 describe("file writes", () => {
   it("send edits, values, and whole files with the expected sha256", async () => {
     const { client } = await connect(api.url, OWNER);

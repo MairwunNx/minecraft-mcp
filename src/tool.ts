@@ -4,6 +4,7 @@ import type { z } from "zod";
 import { type WorldApi, WorldApiError } from "./client.js";
 import { type Config, redact } from "./config.js";
 import { grants, type Need, type Permissions, type Scope } from "./scopes.js";
+import { MIN_WORLDAPI } from "./version.js";
 
 /** How a tool affects the server: it decides the MCP annotations. */
 export type Effect = "read" | "write" | "idempotent" | "destructive";
@@ -124,6 +125,37 @@ const SETUP_CODES = new Set([
 ]);
 const SETUP_HINT = " Call setup_help: it says what's wrong with this connection and how the user fixes it.";
 
+/** What the agent does about WorldAPI's file and shell errors: the message says what happened, the hint what next. */
+const NEXT: Record<string, string> = {
+  shell_disabled:
+    " Shell commands are off on this server. Only someone on the host turns them on, with shell.enabled: true in WorldAPI's config.yml and /worldapi reload: tell the user, and don't run the command another way.",
+  binary_file:
+    " This file is binary, such as a jar, an image, or a world file: it has no lines to read or edit. Tell the user its size, or read a text file instead.",
+  invalid_syntax:
+    " The new content doesn't parse, so nothing was written. Fix the line the error names and write again.",
+  file_exists: " Something is already at that path, and nothing was replaced. Ask the user before you replace it.",
+  too_large: " That's too much for one call: narrow it, such as a smaller range, a subfolder, or a pattern.",
+  in_use:
+    " The running server holds this path, so it changes only while the server is stopped. Tell the user, and don't stop the server for it without asking.",
+};
+
+/** An answer an older WorldAPI gives an endpoint or a field it doesn't have yet. */
+function unknownToOldWorldApi(error: WorldApiError): boolean {
+  if (error.code === "method_not_allowed") return true;
+  if (error.code === "not_found") return error.message === "No such endpoint";
+  return error.code === "invalid_body" && /unknown key/i.test(error.message);
+}
+
+const OUTDATED_HINT = ` WorldAPI may be older than ${MIN_WORLDAPI}, which this MCP server needs. Call setup_help: it checks the version and says how the user updates it.`;
+
+/** Our own hint after a WorldAPI error, outside the fence, or nothing. */
+function hintFor(error: unknown): string {
+  if (!(error instanceof WorldApiError)) return "";
+  if (SETUP_CODES.has(error.code)) return SETUP_HINT;
+  if (unknownToOldWorldApi(error)) return OUTDATED_HINT;
+  return NEXT[error.code] ?? "";
+}
+
 /** Runs a tool body and turns its value or error into a compact MCP result. */
 export async function result(
   body: () => Promise<unknown>,
@@ -141,7 +173,7 @@ export async function result(
         : `error: ${(error as Error).message ?? String(error)}`,
       token,
     );
-    const hint = error instanceof WorldApiError && SETUP_CODES.has(error.code) ? SETUP_HINT : "";
+    const hint = hintFor(error);
     // WorldAPI's message can repeat game text, such as a name it didn't find, whatever the tool: it's always fenced.
     // The hint is ours: it stays outside.
     const fenced = untrusted || error instanceof WorldApiError;

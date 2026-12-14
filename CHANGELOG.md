@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.2.0
+
+It needs WorldAPI 4.9.0. With an older one, the agent hears so when a tool fails and `setup_help` links the update for your platform.
+
+- 🔐 **`host:execute`.** minecraft-mcp knows WorldAPI's permission for code on the host. `setup_help` explains it: shell commands and jars need it, only `owner` has it, and shell commands also need `shell.enabled: true` on the host. With the permission, it checks whether the shell is on and says how to turn it on.
+- 🧭 **Errors that say what next.** `binary_file`, `invalid_syntax`, `file_exists`, `too_large`, `in_use`, and `shell_disabled` end with what the agent does next, outside the game-data fence.
+- ⬆️ **An outdated WorldAPI is plain.** An endpoint or a field WorldAPI doesn't have yet points the agent at `setup_help`, and the agent learns at the start of a session that WorldAPI is older than it needs.
+
 ## 5.1.1
 
 A security round: game text stays fenced on every path, and a singleplayer world's discovery file can't send calls anywhere but your own machine.
