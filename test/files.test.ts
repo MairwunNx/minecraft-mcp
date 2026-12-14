@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { discoverScopes } from "../src/scopes.js";
-import { formatFile, formatListing, formatSearch, size } from "../src/tools/files.js";
+import { explain, formatFile, formatListing, formatSearch, formatWritten, size } from "../src/tools/files.js";
 import { connect, MockWorldApi, OWNER, TOKEN, text } from "./mock.js";
 
 let api: MockWorldApi;
@@ -348,6 +348,157 @@ describe("file writes", () => {
     expect(text(result)).toMatch(
       /<game-data>\nfile_changed: server.properties changed since you read it\n<\/game-data>$/,
     );
+  });
+});
+
+describe("edit_file's answer", () => {
+  const DIFF =
+    "--- a/plugins/LuckPerms/config.yml\n+++ b/plugins/LuckPerms/config.yml\n@@ -1,3 +1,3 @@\n server: global\n-storage-method: h2\n+storage-method: mysql\n debug: false\n";
+  const written = {
+    path: "plugins/LuckPerms/config.yml",
+    sha256: SHA,
+    size: 120,
+    created: false,
+    backup: "plugins/WorldAPI/backups/x",
+    added: 1,
+    removed: 1,
+    note: "Written.",
+    apply: {
+      how: "command" as const,
+      command: "lp reload",
+      reason: "LuckPerms reads its files at start and on /lp reload.",
+    },
+    diff: DIFF,
+  };
+
+  it("shows a header, the diff as it is, and the command that applies it", () => {
+    expect(formatWritten(written)).toBe(
+      `plugins/LuckPerms/config.yml: +1 −1, sha256 ${SHA}\n${DIFF}Apply: run "lp reload" with run_command. LuckPerms reads its files at start and on /lp reload.`,
+    );
+  });
+
+  it("says a dry run wrote nothing and still says how it would apply", () => {
+    const dry = formatWritten({
+      ...written,
+      dryRun: true,
+      apply: { how: "restart", command: null, reason: "The server reads server.properties at start." },
+    });
+    expect(dry.split("\n")[0]).toBe(`plugins/LuckPerms/config.yml: +1 −1, dry run, nothing written, sha256 ${SHA}`);
+    expect(dry.split("\n").at(-1)).toBe(
+      "Apply: restart the server with restart_server. The server reads server.properties at start.",
+    );
+  });
+
+  it("leaves the Apply line out when nothing is needed, and falls back to the note without a rule", () => {
+    const none = formatWritten({
+      ...written,
+      apply: { how: "none", reason: "The server applies these lists itself." },
+    });
+    expect(none).not.toContain("Apply");
+    const unknown = formatWritten({ ...written, apply: null, note: "It takes effect when its owner reads it again." });
+    expect(unknown.split("\n").at(-1)).toBe("Apply: It takes effect when its owner reads it again.");
+  });
+
+  it("marks a new file, an empty or cut diff, and warnings", () => {
+    const text = formatWritten({
+      ...written,
+      created: true,
+      diff: "",
+      diffTruncated: true,
+      warnings: ["not valid YAML at line 2: bad; written anyway because of force"],
+      apply: { how: "none", reason: "" },
+    });
+    expect(text).toBe(
+      [
+        `plugins/LuckPerms/config.yml: +1 −1, new file, sha256 ${SHA}`,
+        "No change: the file already reads so.",
+        "The diff stops at 8 KiB: read_file shows the rest.",
+        "Warning: not valid YAML at line 2: bad; written anyway because of force",
+      ].join("\n"),
+    );
+  });
+
+  it("sends dryRun, force, and createFolders, and fences the answer", async () => {
+    api.reply = () => ({ status: 200, body: { ...written, dryRun: true } });
+    const { client } = await connect(api.url, OWNER);
+    const result = text(
+      await client.callTool({
+        name: "edit_file",
+        arguments: { path: "plugins/New/a.txt", content: "hi\n", dryRun: true, force: true, createFolders: true },
+      }),
+    );
+    await client.callTool({ name: "edit_file", arguments: { path: "a.yml", values: { a: 1 }, dryRun: true } });
+    expect(api.seen.map((seen) => seen.body)).toEqual([
+      { path: "plugins/New/a.txt", content: "hi\n", dryRun: true, force: true, createFolders: true },
+      { path: "a.yml", values: { a: 1 }, dryRun: true },
+    ]);
+    expect(result).toMatch(/^Game data below[\s\S]*<game-data>\nplugins\/LuckPerms\/config.yml: \+1 −1, dry run/);
+    expect(result).toMatch(/Apply: run "lp reload" with run_command\. [^\n]*\n<\/game-data>$/);
+  });
+
+  it("refuses createFolders without content", async () => {
+    const { client } = await connect(api.url, OWNER);
+    const result = await client.callTool({
+      name: "edit_file",
+      arguments: { path: "a.yml", values: { a: 1 }, createFolders: true },
+    });
+    expect(result.isError).toBe(true);
+    expect(api.seen).toHaveLength(0);
+  });
+});
+
+describe("edit_file's errors", () => {
+  const syntax = {
+    code: "invalid_syntax",
+    message:
+      "a.yml wouldn't be valid YAML at line 3, column 5: mapping values are not allowed here. Nothing was written: fix the text, or send force: true to write it anyway.",
+    syntax: {
+      format: "yaml",
+      line: 3,
+      column: 5,
+      message: "mapping values are not allowed here",
+      context: "2\tb: 1\n3\tc: d: e\n4\tf: 2\n",
+    },
+  };
+
+  it("show the lines that don't parse with a caret under the column", () => {
+    expect(explain(syntax)).toBe(`${syntax.message}\n2\tb: 1\n3\tc: d: e\n \t    ^\n4\tf: 2`);
+    // HOCON names only the line.
+    expect(explain({ ...syntax, syntax: { ...syntax.syntax, column: null } })).toBe(
+      `${syntax.message}\n2\tb: 1\n3\tc: d: e\n4\tf: 2`,
+    );
+  });
+
+  it("show the closest text once, whether or not WorldAPI's message carries it", () => {
+    const closest = "2\t  child:\n3\t    a: 1\n";
+    const edit = { index: 0, reasons: ["indentation"], line: 3, endLine: 3, closest };
+    const bare = "edits[0].oldText isn't in the file. Line 3 comes closest, but the file indents it 2 spaces more.";
+    expect(explain({ code: "edit_not_found", message: bare, edit })).toBe(`${bare}\n${closest.trimEnd()}`);
+    const full = `${bare} Copy oldText from these lines without their numbers:\n${closest}`;
+    expect(explain({ code: "edit_not_found", message: full, edit })).toBe(full);
+  });
+
+  it("come fenced, with what to do next outside", async () => {
+    const { client } = await connect(api.url, OWNER);
+    const call = async (error: Record<string, unknown>) => {
+      api.reply = () => ({ status: 400, body: { error } });
+      return text(
+        await client.callTool({
+          name: "edit_file",
+          arguments: { path: "a.yml", edits: [{ oldText: "c: d", newText: "c: d: e" }] },
+        }),
+      );
+    };
+    const broken = await call(syntax);
+    expect(broken).toContain("<game-data>\ninvalid_syntax: a.yml wouldn't be valid YAML");
+    expect(broken).toContain("3\tc: d: e\n \t    ^\n");
+    expect(broken.split("</game-data>\n")[1]).toContain("Fix the marked line");
+    const unique = await call({
+      code: "edit_not_unique",
+      message: "edits[0].oldText appears 3 times, starting on lines 1, 2, 3; add a line around it.",
+      edit: { index: 0, lines: [1, 2, 3], count: 3 },
+    });
+    expect(unique.split("</game-data>\n")[1]).toContain("replaceAll");
   });
 });
 

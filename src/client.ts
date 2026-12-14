@@ -1,16 +1,20 @@
 import createClient, { type Client } from "openapi-fetch";
 import { type Config, redact } from "./config.js";
-import type { paths } from "./generated/worldapi.js";
+import type { components, paths } from "./generated/worldapi.js";
 import { findLocalWorld, loopbackUrl, NO_WORLD } from "./local.js";
 
 export type WorldApi = Client<paths>;
 
-/** A failed call, carrying WorldAPI's own error code, such as `player_offline`. */
+/** What WorldAPI says about a failed call: its code, its message, and for a write, where the text went wrong. */
+export type ErrorDetail = components["schemas"]["ErrorDetail"];
+
+/** A failed call, carrying WorldAPI's own error code, such as `player_offline`, and its details. */
 export class WorldApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly detail?: ErrorDetail,
   ) {
     super(message);
   }
@@ -141,10 +145,11 @@ export async function unwrap<T>(call: Promise<Outcome<T>>, token?: string): Prom
   }
   const { data, error, response } = outcome;
   if (response.ok) return response.status === 204 || data === undefined ? { done: true } : data;
-  const body = error as { error?: { code?: string; message?: string } } | undefined;
+  const body = error as { error?: Partial<ErrorDetail> } | undefined;
   throw new WorldApiError(
     response.status,
     body?.error?.code ?? `http_${response.status}`,
     redact(body?.error?.message ?? response.statusText, token),
+    body?.error?.code && body.error.message !== undefined ? (body.error as ErrorDetail) : undefined,
   );
 }

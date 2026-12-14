@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { unwrap, WorldApiError } from "../client.js";
+import { type ErrorDetail, unwrap, WorldApiError } from "../client.js";
 import { download } from "../download.js";
 import type { components } from "../generated/worldapi.js";
 import { type Context, tool } from "../tool.js";
@@ -8,7 +8,7 @@ const PATHS =
   "Paths are relative to the server folder: `config/paper-global.yml`, `logs/latest.log`. Files under logs/ need logs:read, the rest files:read. WorldAPI's folder, hidden files, keys, databases, and jars stay hidden.";
 
 const WRITES =
-  "Confirm with the user first. The old version goes to plugins/WorldAPI/backups. It takes effect after a restart or the plugin's reload, and configs copied in on start may undo it. Logs, ops.json, whitelist.json, banned-*.json, and usercache.json can't be written: manage_access changes the lists.";
+  "WorldAPI keeps the old version in its backups and refuses a config that wouldn't parse. Logs and usercache.json can't be written. ops.json, whitelist.json, and banned-*.json go through the server. Programs, such as .sh or .bat, need host:execute.";
 
 const expectedSha256 = z
   .string()
@@ -133,6 +133,64 @@ export function formatFile(file: components["schemas"]["FileContent"], grep: str
   return `${header}\n\n${file.content}`;
 }
 
+type Written = components["schemas"]["FileWritten"];
+
+/** How the change takes effect, from WorldAPI's `apply`: nothing when the server already uses it. */
+function applyLine(written: Written): string | undefined {
+  const { apply } = written;
+  if (!apply) return written.note ? `Apply: ${written.note}` : undefined;
+  if (apply.how === "none") return undefined;
+  const what =
+    apply.how === "command" && apply.command
+      ? `run "${apply.command}" with run_command`
+      : "restart the server with restart_server";
+  return `Apply: ${what}. ${apply.reason}`.trimEnd();
+}
+
+/** edit_file's answer as text: a header with the counts and the sha256, the diff as it is, then how to apply it. */
+export function formatWritten(written: Written): string {
+  const header = [
+    `${written.path}: +${written.added} −${written.removed}`,
+    written.dryRun ? "dry run, nothing written" : written.created ? "new file" : undefined,
+    `sha256 ${written.sha256}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const diff = written.diff?.replace(/\n$/, "");
+  return [
+    header,
+    diff || "No change: the file already reads so.",
+    written.diffTruncated ? "The diff stops at 8 KiB: read_file shows the rest." : undefined,
+    ...(written.warnings ?? []).map((warning) => `Warning: ${warning}`),
+    applyLine(written),
+  ]
+    .filter((line) => line !== undefined)
+    .join("\n");
+}
+
+/** Numbered lines with a caret under the column that broke, as a compiler shows it. */
+function marked(context: string, line: number, column: number | null | undefined): string {
+  const lines = context.replace(/\n$/, "").split("\n");
+  if (!column) return lines.join("\n");
+  const at = lines.findIndex((text) => Number(/^\s*(\d+)\t/.exec(text)?.[1]) === line);
+  const text = lines[at];
+  if (text === undefined) return lines.join("\n");
+  const tab = text.indexOf("\t");
+  // Tabs stay tabs, so the caret lands under the same column whatever width they show at.
+  const pad = text.slice(0, tab + column).replace(/[^\t]/g, " ");
+  lines.splice(at + 1, 0, `${pad}^`);
+  return lines.join("\n");
+}
+
+/** A write's error with the lines it's about: where the text doesn't parse, or the closest text to an oldText that missed. */
+export function explain(detail: ErrorDetail): string {
+  const { message, syntax, edit } = detail;
+  if (syntax?.context) return `${message}\n${marked(syntax.context, syntax.line, syntax.column)}`;
+  const closest = edit?.closest?.replace(/\n$/, "");
+  if (closest && !message.includes(closest)) return `${message}\n${closest}`;
+  return message;
+}
+
 export function fileTools(ctx: Context): void {
   const { api } = ctx;
 
@@ -217,8 +275,10 @@ export function fileTools(ctx: Context): void {
 
   tool(ctx, {
     name: "edit_file",
+    // The diff and the errors quote the file.
+    untrusted: true,
     title: "Change a file",
-    description: `Change a config: give one of \`edits\` (exact text replaced in order, each oldText found once unless replaceAll, copied from read_file without the line number and tab), \`values\` (keys by dotted path in YAML, .properties, or JSON, such as { "view-distance": 8 }: null removes one, and YAML keeps its comments), or \`content\` (the whole file: prefer the others for a change inside one). ${WRITES}`,
+    description: `Change a text file: give one of \`edits\` (exact text replaced in order, each oldText found once unless replaceAll, copied from read_file without the line number and tab), \`values\` (keys by dotted path in YAML, .properties, or JSON, such as { "view-distance": 8 }: null removes one, and YAML keeps its comments), or \`content\` (the whole file, any name: prefer the others for a change inside one). Show the user the dryRun diff and get a yes, then write. The answer is the diff, the new sha256, and an Apply line: the command or restart that makes the change take effect. ${WRITES}`,
     scope: "files:write",
     effect: "destructive",
     input: {
@@ -238,28 +298,35 @@ export function fileTools(ctx: Context): void {
         .optional(),
       content: z.string().optional(),
       expectedSha256,
+      dryRun: z.boolean().optional().describe("Answer with the diff and write nothing"),
+      force: z.boolean().optional().describe("Write even if the result doesn't parse"),
+      createFolders: z.boolean().optional().describe("With content: make the missing folders"),
     },
-    run: (args) => {
+    run: async (args) => {
       const given = [args.edits, args.values, args.content].filter((part) => part !== undefined).length;
       if (given !== 1) throw new Error("Give exactly one of edits, values, or content");
-      const { path, expectedSha256: sha } = args;
-      if (args.edits)
-        return unwrap(
-          api.POST("/files/edit", {
-            body: {
-              path,
-              edits: args.edits.map((edit) => ({ ...edit, replaceAll: edit.replaceAll ?? false })),
-              expectedSha256: sha,
-            },
-          }),
-          ctx.token,
-        );
-      if (args.values)
-        return unwrap(api.POST("/files/set", { body: { path, values: args.values, expectedSha256: sha } }), ctx.token);
-      return unwrap(
-        api.PUT("/files/write", { body: { path, content: args.content ?? "", expectedSha256: sha } }),
-        ctx.token,
-      );
+      if (args.createFolders !== undefined && args.content === undefined)
+        throw new Error("createFolders goes with content");
+      const { path, expectedSha256: sha, dryRun, force } = args;
+      const common = { path, expectedSha256: sha, dryRun, force };
+      const call = () => {
+        if (args.edits)
+          return api.POST("/files/edit", {
+            body: { ...common, edits: args.edits.map((edit) => ({ ...edit, replaceAll: edit.replaceAll ?? false })) },
+          });
+        if (args.values) return api.POST("/files/set", { body: { ...common, values: args.values } });
+        return api.PUT("/files/write", {
+          body: { ...common, content: args.content ?? "", createFolders: args.createFolders },
+        });
+      };
+      try {
+        const written = await unwrap(call(), ctx.token);
+        return "sha256" in written ? formatWritten(written) : written;
+      } catch (error) {
+        if (error instanceof WorldApiError && error.detail)
+          throw new WorldApiError(error.status, error.code, explain(error.detail), error.detail);
+        throw error;
+      }
     },
   });
 }

@@ -132,7 +132,10 @@ const NEXT: Record<string, string> = {
   binary_file:
     " This file is binary, such as a jar, an image, or a world file: it has no lines to read or edit. read_file with saveTo downloads it as it is.",
   invalid_syntax:
-    " The new content doesn't parse, so nothing was written. Fix the line the error names and write again.",
+    " The new content doesn't parse, so nothing was written. Fix the marked line and write again. force: true writes it broken: only when the user asks for that.",
+  edit_not_found:
+    " Nothing was written. Copy oldText from the numbered lines above without the number and tab, or read the file again.",
+  edit_not_unique: " Nothing was written. Add a line around oldText so it matches once, or set replaceAll.",
   file_exists: " Something is already at that path, and nothing was replaced. Ask the user before you replace it.",
   too_large: " That's too much for one call: narrow it, such as a smaller range, a subfolder, or a pattern.",
   in_use:
