@@ -138,7 +138,10 @@ describe("file writes", () => {
       arguments: { path: "server.properties", edits: [{ oldText: "a", newText: "b" }], expectedSha256: SHA },
     });
     expect(result.isError).toBe(true);
-    expect(text(result)).toBe("file_changed: server.properties changed since you read it");
+    // WorldAPI's errors can quote the file, so they come fenced.
+    expect(text(result)).toMatch(
+      /<game-data>\nfile_changed: server.properties changed since you read it\n<\/game-data>$/,
+    );
   });
 });
 

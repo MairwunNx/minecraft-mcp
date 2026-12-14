@@ -142,21 +142,33 @@ export async function result(
       token,
     );
     const hint = error instanceof WorldApiError && SETUP_CODES.has(error.code) ? SETUP_HINT : "";
-    // WorldAPI's message can repeat game text, such as a name it didn't find. The hint is ours: it stays outside.
-    const text = untrusted ? `${fence(message)}${hint ? `\n${hint.trim()}` : ""}` : message + hint;
+    // WorldAPI's message can repeat game text, such as a name it didn't find, whatever the tool: it's always fenced.
+    // The hint is ours: it stays outside.
+    const fenced = untrusted || error instanceof WorldApiError;
+    const text = fenced ? `${fence(message)}${hint ? `\n${hint.trim()}` : ""}` : message + hint;
     return { isError: true, content: [{ type: "text", text }] };
   }
 }
 
-/** What may sit between two characters of a tag and still read as one: spaces and invisible format characters. */
-const GAP = String.raw`[\s\p{Cf}]*`;
-const spaced = (word: string) => [...word].join(GAP);
+/** What may sit between two characters of a tag and still read as one: spaces, invisible format characters, and marks. */
+const GAP = String.raw`[\s\p{Cf}\p{Mn}\p{Me}]*`;
+/** Letters, with the Cyrillic, Greek, and fullwidth ones that look the same. */
+const LOOKALIKE: Record<string, string> = {
+  g: "gɡԍｇ",
+  a: "aаɑαａ",
+  m: "mмｍ",
+  e: "eеєεｅ",
+  d: "dԁｄ",
+  t: "tтτｔ",
+};
+const spaced = (word: string) => [...word].map((letter) => `[${LOOKALIKE[letter] ?? letter}]`).join(GAP);
 /**
  * The opening bracket of anything a reader could take for `<game-data>` or `</game-data>`: `<` or its fullwidth
- * and small forms, a slash or not, `game` and `data` in any case, joined by dashes of any kind (the minus sign too) or underscores.
+ * and small forms, a slash or not, `game` and `data` in any case or in look-alike letters, joined by dashes of any
+ * kind (the minus sign too), underscores, spaces, or nothing.
  */
 const TAG = new RegExp(
-  `[<＜﹤](?=${GAP}(?:[/／∕]${GAP})?${spaced("game")}${GAP}(?:[\\p{Pd}_−⁃]${GAP})+${spaced("data")})`,
+  `[<＜﹤](?=${GAP}(?:[/／∕]${GAP})?${spaced("game")}${GAP}(?:[\\p{Pd}_−⁃]${GAP})*${spaced("data")})`,
   "giu",
 );
 

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { unwrap, type WorldApi } from "./client.js";
+import { unwrap, type WorldApi, WorldApiError } from "./client.js";
 import { redact } from "./config.js";
 import type { EventFeed } from "./events.js";
 import { WEBHOOK_GUIDE } from "./guides.js";
@@ -15,6 +15,19 @@ const GAME = "text/plain";
 const game = (uri: URL, value: unknown, token: string | undefined) => ({
   contents: [{ uri: uri.href, mimeType: GAME, text: fence(redact(JSON.stringify(value), token)) }],
 });
+
+/**
+ * Reads game data, and fences WorldAPI's error too: its message can repeat game text, and the client passes it to the
+ * agent as the read's error.
+ */
+async function guarded<T>(read: () => Promise<T>, token: () => string | undefined): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (!(error instanceof WorldApiError)) throw error;
+    throw new Error(fence(redact(`${error.code}: ${error.message}`, token())));
+  }
+}
 
 /** Registers the resources and returns those the token's permissions switch on and off, all on for now. */
 export function registerResources(
@@ -33,24 +46,26 @@ export function registerResources(
         "Version, players online, uptime, and TPS, fenced as game data: the MOTD and names come from players",
       mimeType: GAME,
     },
-    async (uri) => {
-      const key = token();
-      const [status, performance] = await Promise.all([
-        unwrap(api.GET("/server"), key),
-        unwrap(api.GET("/server/performance"), key),
-      ]);
-      return game(uri, { status, performance }, key);
-    },
+    async (uri) =>
+      guarded(async () => {
+        const key = token();
+        const [status, performance] = await Promise.all([
+          unwrap(api.GET("/server"), key),
+          unwrap(api.GET("/server/performance"), key),
+        ]);
+        return game(uri, { status, performance }, key);
+      }, token),
   );
 
   server.registerResource(
     "online-players",
     "worldapi://players/online",
     { title: "Online players", description: "Who is playing right now, fenced as game data", mimeType: GAME },
-    async (uri) => {
-      const key = token();
-      return game(uri, await unwrap(api.GET("/players/online"), key), key);
-    },
+    async (uri) =>
+      guarded(async () => {
+        const key = token();
+        return game(uri, await unwrap(api.GET("/players/online"), key), key);
+      }, token),
   );
 
   // Our own document, not the game's: it stays plain JSON.
@@ -77,14 +92,15 @@ export function registerResources(
         "Joins, leaves, deaths, advancements, chat (with chat:read), skipped nights, boss kills, and server status, newest first, fenced as game data",
       mimeType: GAME,
     },
-    async (uri) => {
-      const key = token();
-      // The live feed has events as they happen. Before it has any, the history fills in.
-      const live = feed?.recent() ?? [];
-      if (live.length > 0) return game(uri, { source: "live", events: live }, key);
-      const history = await unwrap(api.GET("/events", { params: { query: { limit: 50 } } }), key);
-      return game(uri, { source: "history", events: (history as { items?: unknown[] }).items ?? [] }, key);
-    },
+    async (uri) =>
+      guarded(async () => {
+        const key = token();
+        // The live feed has events as they happen. Before it has any, the history fills in.
+        const live = feed?.recent() ?? [];
+        if (live.length > 0) return game(uri, { source: "live", events: live }, key);
+        const history = await unwrap(api.GET("/events", { params: { query: { limit: 50 } } }), key);
+        return game(uri, { source: "history", events: (history as { items?: unknown[] }).items ?? [] }, key);
+      }, token),
   );
 
   const consoleLines = server.registerResource(
@@ -96,13 +112,15 @@ export function registerResources(
         "The newest console lines, live from the server.console topic, fenced as game data: players write parts of them",
       mimeType: GAME,
     },
-    async (uri) => {
-      const key = token();
-      // Lines seen live, oldest first like a console. Before there are any, WorldAPI's buffer fills in.
-      const live = feed?.consoleLines() ?? [];
-      if (live.length > 0) return game(uri, { source: "live", lines: live.reverse().map((event) => event.data) }, key);
-      return game(uri, { source: "buffer", ...(await unwrap(api.GET("/server/logs"), key)) }, key);
-    },
+    async (uri) =>
+      guarded(async () => {
+        const key = token();
+        // Lines seen live, oldest first like a console. Before there are any, WorldAPI's buffer fills in.
+        const live = feed?.consoleLines() ?? [];
+        if (live.length > 0)
+          return game(uri, { source: "live", lines: live.reverse().map((event) => event.data) }, key);
+        return game(uri, { source: "buffer", ...(await unwrap(api.GET("/server/logs"), key)) }, key);
+      }, token),
   );
 
   // How to connect Discord, Telegram, and the rest: only a token that can make webhooks needs it.
