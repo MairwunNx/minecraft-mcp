@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-14T16:42:37Z'
-updated_date: '2026-12-14T23:14:06Z'
+updated_date: '2026-12-14T23:32:53Z'
 labels:
   - server
 milestone: m-0
@@ -58,6 +58,8 @@ WorldAPI 4.9.0 добавила GET /server/shell (host:execute): enabled, shell
 Решения: run_shell в src/tools/shell.ts, регистрируется вне одиночной игры (where.local и side integrated). Сначала GET /server/shell: при enabled false — shell_disabled с подсказкой из NEXT, POST не уходит. timeoutSeconds 1–600, по умолчанию 50; больше 50 без progressToken — отказ до любых запросов. С progressToken — notifications/progress раз в 10 с (tool.ts даёт extra.progress всем инструментам). WAIT_HEADER — таймаут плюс 15 с, отмена клиента обрывает запрос. cwd не вынесен в схему: команда сама делает cd. Бюджет схем в registration.test поднят с 66 000 до 67 000 байт по решению владельца от 2026-12-15 (можно под новые инструменты): run_shell весит 974 байта после сокращения, всего 66 784.
 Claude Code: живой вызов через claude -p не прошёл (истекла OAuth-сессия). По строкам бинарника 2.1.346: таймаут вызова MCP — жёсткий по часам (MCP_TOOL_TIMEOUT или per-server timeout), progress его не продлевает. Шлёт ли Claude Code progressToken, из бинарника не видно: если нет, run_shell в Claude Code ограничен 50 с.
 Проверено: lint, typecheck, 198 тестов (test/shell.test.ts: видимость по host:execute и Where, формат, shell_disabled до POST и от WorldAPI, отказ без progress, progress на 10 и 20 с при поддельных таймерах), build; live-check против Moonlands (WorldAPI 4.9.0, токен viewer: 19 инструментов, run_shell нет); собранный сервер стартовал против заглушки WorldAPI с host:execute.
+
+Решение владельца (2026-12-15): таймаут run_shell остаётся как есть — 50 с по умолчанию, больше только для клиентов с progressToken. Проверку Claude Code через MCP не делаем.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
