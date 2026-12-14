@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-14T16:42:37Z'
-updated_date: '2026-12-14T22:54:31Z'
+updated_date: '2026-12-14T22:57:06Z'
 labels:
   - files
 milestone: m-0
@@ -54,6 +54,8 @@ ordinal: 1400
 - Контракт apply готов в WorldAPI (TASK-1.7 там, 2026-12-14): FileWritten.apply = {how: "none" | "command" | "restart", command?, reason}, приходит и при dryRun; без правила поля нет, тогда note — короткая подсказка платформы. command — консольная команда без слэша: minecraft:reload для датапаков, reload-команда плагина или мода (plan reload, chunky reload). reason — одно предложение, его можно показать агенту. Описано на странице вики WorldAPI API-Files, раздел «How a change takes effect». Типы появятся после npm run generate из TASK-1.1.
 
 Проверено по коду WorldAPI (Apply.kt, ConfigValues.kt, FileRoutes.checkSyntax) и docs/openapi.json; apply, syntax, edit и createFolders есть уже в v4.9.0, MIN_WORLDAPI не меняется. Сообщение edit_not_found у WorldAPI уже несёт ближайшие строки, поэтому closest добавляется, только если его там нет; у invalid_syntax фрагмента в сообщении нет, он берётся из error.syntax.context с кареткой под колонкой. edit_file стал untrusted: diff и фрагменты цитируют файл, ограда покрывает и ответ, и ошибки (WorldApiError фенсится всегда), подсказки что делать дальше — снаружи. Описание WRITES поправлено по openapi: ops.json и списки пишутся через сервер. lint, typecheck, 179 тестов, build — зелёные; live-check не гонял: записи требуют files:write, а токен Moonlands read-only.
+
+Решение владельца (2026-12-14): строка Apply остаётся внутри ограды game-data вместе с diff — в причину попадает имя стороннего плагина.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
