@@ -6,6 +6,26 @@ import { type Config, redact } from "./config.js";
 import { grants, type Need, type Permissions, type Scope } from "./scopes.js";
 import { MIN_WORLDAPI } from "./version.js";
 
+/** What a tool's run gets besides its arguments. */
+export interface Extra {
+  signal: AbortSignal;
+  /**
+   * Sends a progress notification, there only when the client asked for them with a progressToken. Clients built on
+   * the MCP SDK can restart their 60-second timeout with each one. `progress` must grow from call to call.
+   */
+  progress?: ((progress: number, total?: number, message?: string) => Promise<void>) | undefined;
+}
+
+/** The part of the SDK's request extra a tool uses. */
+interface Request {
+  signal: AbortSignal;
+  _meta?: { progressToken?: string | number };
+  sendNotification: (notification: {
+    method: "notifications/progress";
+    params: { progressToken: string | number; progress: number; total?: number; message?: string };
+  }) => Promise<void>;
+}
+
 /** How a tool affects the server: it decides the MCP annotations. */
 export type Effect = "read" | "write" | "idempotent" | "destructive";
 
@@ -18,7 +38,7 @@ export interface ToolSpec<Shape extends z.ZodRawShape> {
   effect: Effect;
   input: Shape;
   /** extra.signal aborts when the client cancels the call, so a long wait can stop early. */
-  run: (args: z.infer<z.ZodObject<Shape>>, extra: { signal: AbortSignal }) => Promise<unknown>;
+  run: (args: z.infer<z.ZodObject<Shape>>, extra: Extra) => Promise<unknown>;
   /** The output can hold text players wrote (chat, signs, item names), so it's fenced off as data. */
   untrusted?: boolean;
 }
@@ -77,18 +97,36 @@ export function tool<Shape extends z.ZodRawShape>(ctx: Context, spec: ToolSpec<S
   if (spec.effect !== "read" && ctx.readOnly) return;
   const granted = grants(ctx.scopes, spec.scope);
   if (!ctx.switches && !granted) return;
-  const body = async (args: z.infer<z.ZodObject<Shape>>, signal: AbortSignal) => {
+  const body = async (args: z.infer<z.ZodObject<Shape>>, extra: Extra) => {
     // In singleplayer another world may have opened since the last call, with a token of its own.
     ctx.permissions?.checkWorld();
     try {
-      return await spec.run(args, { signal });
+      return await spec.run(args, extra);
     } catch (error) {
       if (error instanceof WorldApiError && STALE_CODES.has(error.code)) ctx.permissions?.suspect();
       throw error;
     }
   };
-  const run = async (args: z.infer<z.ZodObject<Shape>>, extra: { signal: AbortSignal }) =>
-    result(() => body(args, extra.signal), ctx.token, spec.untrusted);
+  const run = async (args: z.infer<z.ZodObject<Shape>>, request: Request) => {
+    const token = request._meta?.progressToken;
+    const progress =
+      token === undefined
+        ? undefined
+        : (progress: number, total?: number, message?: string) =>
+            request
+              .sendNotification({
+                method: "notifications/progress",
+                params: {
+                  progressToken: token,
+                  progress,
+                  ...(total !== undefined && { total }),
+                  ...(message && { message }),
+                },
+              })
+              // A client gone mid-call loses its progress, not the call.
+              .catch(() => {});
+    return result(() => body(args, { signal: request.signal, progress }), ctx.token, spec.untrusted);
+  };
   const handle = ctx.server.registerTool(
     spec.name,
     {

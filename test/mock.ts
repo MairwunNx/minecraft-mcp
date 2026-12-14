@@ -19,12 +19,15 @@ export interface Seen {
 }
 
 /** `raw` sends bytes as they are, with `headers`, instead of JSON. */
-export type Reply = (seen: Seen) => {
+export interface Answer {
   status: number;
   body?: unknown;
   raw?: Buffer;
   headers?: Record<string, string>;
-};
+}
+
+/** An answer, or a promise of one for a call WorldAPI takes its time over. */
+export type Reply = (seen: Seen) => Answer | Promise<Answer>;
 
 /** The server end of one WebSocket: just enough framing for JSON messages. */
 export class MockSocket {
@@ -100,7 +103,7 @@ export class MockWorldApi {
       request.on("data", (chunk: Buffer) => {
         chunks.push(chunk);
       });
-      request.on("end", () => {
+      request.on("end", async () => {
         const bytes = Buffer.concat(chunks);
         const json = !request.headers["content-type"]?.includes("octet-stream");
         const seen: Seen = {
@@ -113,7 +116,7 @@ export class MockWorldApi {
         // Kept out of toEqual's sight: most tests compare the rest.
         Object.defineProperty(seen, "headers", { value: request.headers, enumerable: false });
         this.seen.push(seen);
-        const { status, body, raw, headers } = this.reply(seen);
+        const { status, body, raw, headers } = await this.reply(seen);
         if (raw) {
           response.writeHead(status, { "Content-Type": "application/octet-stream", ...headers });
           response.end(raw);

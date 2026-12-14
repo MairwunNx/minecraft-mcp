@@ -14,6 +14,7 @@ import { itemTools } from "./tools/items.js";
 import { playerTools } from "./tools/players.js";
 import { scriptTools } from "./tools/scripts.js";
 import { serverTools } from "./tools/server.js";
+import { shellTools } from "./tools/shell.js";
 import { statsTools } from "./tools/stats.js";
 import { webhookTools } from "./tools/webhooks.js";
 import { worldTools } from "./tools/worlds.js";
@@ -122,6 +123,8 @@ export function buildServer(
   itemTools(ctx);
   statsTools(ctx);
   fileTools(ctx);
+  // A singleplayer world's folder is the player's own game: WorldAPI has no shell there.
+  if (!where.local && where.side !== "integrated") shellTools(ctx);
   // Java scripts run on Paper only: the mods answer 501.
   if (!where.local && (where.platform ?? "paper") === "paper") scriptTools(ctx);
   extensionTools(ctx);

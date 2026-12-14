@@ -76,7 +76,7 @@ describe("tools follow the token's permissions", () => {
     expect(tools).not.toContain("edit_file");
     const all = (await connect(api.url, OWNER)).tools;
     expect(all).toEqual(expect.arrayContaining(["execute_java", "edit_file", "list_java_scripts"]));
-    expect(all.length).toBe(51);
+    expect(all.length).toBe(52);
     expect(all).not.toContain("get_audit_log");
     expect(all).not.toContain("force_load_chunk");
     expect(new Set(all).size).toBe(all.length);
@@ -133,8 +133,8 @@ describe("tools follow the token's permissions", () => {
     const { tools } = await client.listTools();
     const json = tools.map((tool) => JSON.stringify(tool));
     expect(json.join("")).not.toContain("9007199254740991");
-    // 82 KB before the schemas were trimmed: a new tool or a long description shows up here. manage_files added 1.9 KB.
-    expect(json.reduce((sum, text) => sum + text.length, 0)).toBeLessThan(66_000);
+    // 82 KB before the schemas were trimmed: a new tool or a long description shows up here. manage_files added 1.9 KB, run_shell 1 KB.
+    expect(json.reduce((sum, text) => sum + text.length, 0)).toBeLessThan(67_000);
   });
 
   it("resources and prompts are there", async () => {

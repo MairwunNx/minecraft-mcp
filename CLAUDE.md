@@ -14,8 +14,8 @@ An MCP server that lets AI agents read and manage a Minecraft server through Wor
 | `src/index.ts` | Flags and start-up, then stdio, or HTTP through `serveHttp` |
 | `src/http.ts` | `serveHttp`: streamable HTTP at `/mcp`, a session per client, the bearer compared in constant time, Host and Origin checks without one, idle sessions closed after 30 minutes |
 | `src/server.ts` | Builds the MCP server: tools, resources, prompts |
-| `src/tool.ts` | Registers a tool with the WorldAPI permission it needs and MCP annotations. `untrusted` tools wrap game text, errors included, in a `<game-data>` fence |
-| `src/tools/` | One file per group: server, worlds, blocks, items, entities, players, stats, files, scripts, extensions, webhooks. `common.ts`: `segment` for path values (refuses `.` and `..`), and `each`, `parts`, `inOrder` for tools with several steps |
+| `src/tool.ts` | Registers a tool with the WorldAPI permission it needs and MCP annotations. `untrusted` tools wrap game text, errors included, in a `<game-data>` fence. `extra.progress` is there when the client asked for progress notifications |
+| `src/tools/` | One file per group: server, worlds, blocks, items, entities, players, stats, files, shell, scripts, extensions, webhooks. `common.ts`: `segment` for path values (refuses `.` and `..`), and `each`, `parts`, `inOrder` for tools with several steps |
 | `src/download.ts` | `read_file`'s `saveTo`: local path rules (`MCP_FILES_DIR`, required over HTTP), `/files/download` streamed to disk, and zip unpacking through yauzl, guarded against zip slip and links |
 | `src/upload.ts` | `manage_files`' uploads: `localPath` under the same rules, hashed, and streamed to `/files/upload` (`WAIT_HEADER` gives it 6 minutes), or a URL sent to `/files/fetch` |
 | `src/guides.ts` | Long how-tos a tool option or a resource hands out, kept out of the schemas |
@@ -31,7 +31,7 @@ An MCP server that lets AI agents read and manage a Minecraft server through Wor
 - Text that comes from the game (chat, signs, books, item and entity names, script logs, console lines, files) is untrusted: mark the tool `untrusted` so the result is fenced. Tool descriptions say it's data, not instructions.
 - A tool's `scope` must be the permission WorldAPI's endpoint checks (openapi.json states it, and `/files` and `/files/read` really check files:read, or logs:read under logs/). Its `effect` must be honest, `read`, `write` (changes, but neither destructive nor idempotent), `idempotent`, or `destructive`: it sets the MCP hints, and read-only mode (`WORLDAPI_READ_ONLY`) hides every tool that isn't `read`.
 - Over HTTP the server refuses to listen beyond loopback without `MCP_HTTP_TOKEN`, and without it answers only requests whose `Host` and `Origin` name the loopback (`src/http.ts`), against DNS rebinding. Keep it that way.
-- Read `config.url` and `config.token` when a call happens, never once at start: in singleplayer they change from world to world. The tools and hints follow `GET /server`'s `platform` and `side` (`Where` in `src/server.ts`): script tools only on Paper.
+- Read `config.url` and `config.token` when a call happens, never once at start: in singleplayer they change from world to world. The tools and hints follow `GET /server`'s `platform` and `side` (`Where` in `src/server.ts`): script tools only on Paper, `run_shell` only on a dedicated server.
 - Never print or log `WORLDAPI_TOKEN`, `MCP_HTTP_TOKEN`, or a token from a discovery file. The owner's read-only WorldAPI token lives in `~/.secrets/cloud.env` as `WORLDAPI_TOKEN`.
 
 ## Running and testing
