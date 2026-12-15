@@ -102,4 +102,4 @@ Everything else lives in the [wiki](https://github.com/MairwunNx/minecraft-mcp/w
 - **For AI clients.** It runs inside your AI client and talks only to the WorldAPI you point it at. It runs no model itself.
 - No telemetry, paid features, or ads.
 
-Made by Pavel Erokhin (Павел Ерохин), aka mairwunnx.
+> Made by Pavel Erokhin (Павел Ерохин), aka mairwunnx.

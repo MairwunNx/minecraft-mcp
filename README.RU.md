@@ -102,4 +102,4 @@ claude mcp add moonlands -e WORLDAPI_URL=https://minecraft.mairwunnx.com/worldap
 - **Для ИИ-клиентов.** Он работает внутри вашего ИИ-клиента и обращается только к тому WorldAPI, который вы указали. Сам он моделей не запускает.
 - Телеметрии, платных функций и рекламы нет.
 
-Автор — Павел Ерохин (Pavel Erokhin, mairwunnx).
+> Сделал Павел Ерохин (Pavel Erokhin), он же mairwunnx.
