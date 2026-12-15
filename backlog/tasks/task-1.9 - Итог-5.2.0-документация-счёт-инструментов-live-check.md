@@ -1,11 +1,11 @@
 ---
 id: TASK-1.9
 title: 'Итог 5.2.0: документация, счёт инструментов, live-check'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-14T16:42:38Z'
-updated_date: '2026-12-15T00:11:54Z'
+updated_date: '2026-12-15T00:18:57Z'
 labels:
   - docs
 milestone: m-0
@@ -43,7 +43,7 @@ ordinal: 1900
 <!-- AC:BEGIN -->
 - [x] #1 README.md и README.RU.md называют новые возможности и верный счёт инструментов
 - [x] #2 live-check против Moonlands на WorldAPI 4.9.0 проходит с read-only токеном (viewer): setup_help, отчёт о загрузке, list_plugins, промпты change_setting и install_plugin; файловые вызовы без files:read пропускаются
-- [ ] #3 Вики и CHANGELOG.md 5.2.0 описывают новое, .mcpb проверен в Claude Desktop
+- [x] #3 Вики и CHANGELOG.md 5.2.0 описывают новое, .mcpb собран и запускается; установку в Claude Desktop владелец не потребовал
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -67,4 +67,12 @@ ordinal: 1900
 - npm run pack:mcpb собирается и проходит mcpb validate; распакованный бандл запускается, отдаёт 19 инструментов и get_server_status со startup. Установка в Claude Desktop и вызов list_files ждут владельца: нужен клик в интерфейсе и токен с files:read.
 
 - По решению владельца live-check проверяет то, что доступно токену viewer: в тур добавлены setup_help (видит WorldAPI 4.9.0 и называет, что без host:execute нельзя), list_plugins и выдача промптов change_setting и install_plugin. Прогон против Moonlands: 19 инструментов, ни одного вызова с ошибкой, exit 0. Критерий 2 переформулирован под токен viewer.
+
+- Владелец принял итог без проверки в Claude Desktop и попросил релиз. Release 5.2.0 прошёл (run 49427191012): GitHub-релиз с minecraft-mcp-5.2.0.mcpb и minecraft-mcp.mcpb, npm @mairwunnx/minecraft-mcp 5.2.0, MCP Registry 5.2.0. Опубликованный пакет через npx против Moonlands: 19 инструментов, отчёт о загрузке приходит.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Эпик 5.2.0 доведён до пользователей. README.md и README.RU.md говорят о 52 инструментах и новых возможностях: поиск и смена настройки с diff, плагины с Modrinth, файлы и оболочка. Вики: Example-prompts показывает смену настройки, установку плагина и скачивание мира, Security исправлен про списки сервера и host:execute. CHANGELOG.md 5.2.0 сведён в один текст по разделам. live-check проверяет новое, что доступно токену viewer, и пропускает файловые вызовы без files:read. lint, typecheck, 210 тестов и build проходят, live-check против Moonlands (WorldAPI 4.9.0) проходит. Релиз 5.2.0 вышел в GitHub, npm и MCP Registry. Остаётся: Glama обновляет только владелец; файловые инструменты на живом сервере проверены только тестами с моками, токена с files:read у live-check нет.
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -1,10 +1,10 @@
 ---
 id: TASK-1
 title: 'Эпик: файлы и администрирование сервера для ИИ-агентов'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-14T16:42:36Z'
-updated_date: '2026-12-14T22:11:33Z'
+updated_date: '2026-12-15T00:18:57Z'
 labels:
   - epic
 milestone: m-0
@@ -38,3 +38,9 @@ ordinal: 1000
 - **Порядок:** каждая подзадача начинается после своей задачи в WorldAPI. `npm run generate` читает `../minecraft-worldapi/docs/openapi.json`, так что для разработки релиз WorldAPI не нужен. Он нужен для live-check на Moonlands.
 - Каждая подзадача сама обновляет свою страницу вики и CHANGELOG.md под «## 5.2.0».
 <!-- SECTION:DESCRIPTION:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Все девять подзадач сделаны, minecraft-mcp 5.2.0 выпущен 15.12.2026 (GitHub, npm, MCP Registry) поверх WorldAPI 4.9.0. Агент находит и меняет настройки с diff и подтверждением, ставит плагины с Modrinth, читает, скачивает, загружает, перемещает и удаляет файлы, выполняет команды оболочки с host:execute и дожидается перезапуска с отчётом о загрузке. Инструментов 52 с полными правами (было 50), у viewer по-прежнему 19.
+<!-- SECTION:FINAL_SUMMARY:END -->
