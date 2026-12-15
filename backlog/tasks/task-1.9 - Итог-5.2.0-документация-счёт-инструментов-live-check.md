@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-14T16:42:38Z'
-updated_date: '2026-12-15T00:10:37Z'
+updated_date: '2026-12-15T00:11:54Z'
 labels:
   - docs
 milestone: m-0
@@ -42,7 +42,7 @@ ordinal: 1900
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 README.md и README.RU.md называют новые возможности и верный счёт инструментов
-- [ ] #2 live-check против Moonlands на WorldAPI 4.9.0 проходит
+- [x] #2 live-check против Moonlands на WorldAPI 4.9.0 проходит с read-only токеном (viewer): setup_help, отчёт о загрузке, list_plugins, промпты change_setting и install_plugin; файловые вызовы без files:read пропускаются
 - [ ] #3 Вики и CHANGELOG.md 5.2.0 описывают новое, .mcpb проверен в Claude Desktop
 <!-- AC:END -->
 
@@ -65,4 +65,6 @@ ordinal: 1900
 - CHANGELOG.md 5.2.0 сведён в один текст с разделами: настройки и плагины, файлы, перезапуски и оболочка, настройка.
 - live-check: list_files с depth, pattern и grep, read_file с saveTo во временную папку (файл и папка с extract), get_server_status со startup; инструменты, которых нет у токена, пропускаются; у длинных ответов видны оба конца. Против Moonlands (WorldAPI 4.9.0) проходит: отчёт о загрузке 27,94 с, 4 предупреждения. Файловые вызовы пропущены: у read-only токена нет files:read.
 - npm run pack:mcpb собирается и проходит mcpb validate; распакованный бандл запускается, отдаёт 19 инструментов и get_server_status со startup. Установка в Claude Desktop и вызов list_files ждут владельца: нужен клик в интерфейсе и токен с files:read.
+
+- По решению владельца live-check проверяет то, что доступно токену viewer: в тур добавлены setup_help (видит WorldAPI 4.9.0 и называет, что без host:execute нельзя), list_plugins и выдача промптов change_setting и install_plugin. Прогон против Moonlands: 19 инструментов, ни одного вызова с ошибкой, exit 0. Критерий 2 переформулирован под токен viewer.
 <!-- SECTION:NOTES:END -->

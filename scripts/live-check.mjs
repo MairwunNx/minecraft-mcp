@@ -24,8 +24,10 @@ const downloads = mkdtempSync(join(tmpdir(), "minecraft-mcp-live-"));
 const calls = process.argv[2]
   ? [[process.argv[2], JSON.parse(process.argv[3] ?? "{}")]]
   : [
+      ["setup_help", {}],
       ["get_server_status", {}],
       ["get_server_status", { include: ["startup"] }],
+      ["list_plugins", {}],
       ["list_files", { depth: 2 }],
       ["list_files", { path: "plugins", pattern: "**/config.yml" }],
       ["list_files", { pattern: "*.properties", grep: "view-distance" }],
@@ -54,5 +56,14 @@ const { resources } = await client.listResources();
 console.log(`\nresources: ${resources.map((resource) => resource.uri).join(", ")}`);
 const { prompts } = await client.listPrompts();
 console.log(`prompts: ${prompts.map((prompt) => prompt.name).join(", ")}`);
+// The admin prompts hand out their steps whatever the token: the first lines show the guide is there.
+for (const [name, args] of [
+  ["change_setting", { change: "view distance to 8" }],
+  ["install_plugin", { plugin: "Chunky" }],
+]) {
+  const { messages } = await client.getPrompt({ name, arguments: args });
+  const text = messages.map((message) => message.content.text).join("");
+  console.log(`\n${name}: ${text.split("\n").slice(0, 2).join("\n")}…`);
+}
 await client.close();
 rmSync(downloads, { recursive: true, force: true });
