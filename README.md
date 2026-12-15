@@ -12,9 +12,11 @@ It runs next to your AI client: Claude Desktop, Claude Code, Cursor, VS Code, or
 
 ## What you get
 
-- 🧰 **50 tools** for the server, worlds, blocks, chests, entities, players, commands, leaderboards, recipes, configs, logs, Java scripts, and other plugins’ data and actions. Most take several targets at once, so the agent makes fewer calls.
+- 🧰 **52 tools** for the server, worlds, blocks, chests, entities, players, commands, leaderboards, recipes, server files, logs, the shell, Java scripts, and other plugins’ data and actions. Most take several targets at once, so the agent makes fewer calls.
 - 🎒 **Inventories in depth**: every item’s enchantments, durability, and potion effects, and what’s inside shulker boxes and bundles.
-- 📜 **Configs and logs**: the agent reads the console and any config, and with the right token changes a value and keeps its comments.
+- 📜 **Configs and logs**: the agent finds a setting anywhere in the server folder and reads the console and any log. With the right token, it shows you the diff, changes the value after your yes, keeps the comments, and tells you whether it takes a reload or a restart.
+- 🧩 **Plugins from Modrinth**: ask “install Chunky”, and the agent finds the version for your server, uploads it after your yes, restarts the server, and checks how it loaded.
+- 🗂️ **Files and the shell**: the agent moves, copies, and deletes files, downloads a world or a plugin’s folder to your disk, and with the owner’s token runs a shell command in the server folder.
 - 🔑 **Only what your token allows**: a viewer token shows 19 tools that only look, and read-only mode hides every write. Change the token’s permissions, and the tools follow without a restart.
 - 🎮 **Singleplayer, no setup**: with the WorldAPI mod in your game, minecraft-mcp finds the open world by itself and follows you from world to world. Ask “what am I looking at?” while you play.
 - 🙋 **“Me” means you**: set your player name, and “where am I?” just works.

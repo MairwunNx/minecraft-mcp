@@ -1,10 +1,11 @@
 ---
 id: TASK-1.9
 title: 'Итог 5.2.0: документация, счёт инструментов, live-check'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-14T16:42:38Z'
-updated_date: '2026-12-14T22:11:34Z'
+updated_date: '2026-12-15T00:10:37Z'
 labels:
   - docs
 milestone: m-0
@@ -40,7 +41,28 @@ ordinal: 1900
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 README.md и README.RU.md называют новые возможности и верный счёт инструментов
+- [x] #1 README.md и README.RU.md называют новые возможности и верный счёт инструментов
 - [ ] #2 live-check против Moonlands на WorldAPI 4.9.0 проходит
 - [ ] #3 Вики и CHANGELOG.md 5.2.0 описывают новое, .mcpb проверен в Claude Desktop
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. README.md и README.RU.md: 52 инструмента, пункт «What you get» про файлы, установку плагинов и оболочку; счёт 50 → 52 в CLAUDE.md.
+2. Вики: Example-prompts — смена настройки по новому пути (grep, dryRun, Apply, ожидание перезапуска), установка плагина с Modrinth, скачивание папки; Security — списки ops.json и прочие пишутся через сервер, jar требуют host:execute; сверить Tools, Tokens-and-permissions, Configuration.
+3. scripts/live-check.mjs: list_files с depth и grep, read_file с saveTo во временную папку (MCP_FILES_DIR), get_server_status со startup; прогнать против Moonlands с read-only токеном.
+4. CHANGELOG.md 5.2.0: свести разделы задач в единый текст для пользователей.
+5. lint, typecheck, test, build; npm run pack:mcpb и проверка бандла.
+6. Коммит с записью задачи, пуш репозитория и вики.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+- README.md и README.RU.md: 52 инструмента, новые пункты «What you get» — плагины с Modrinth, файлы и оболочка; «Configs and logs» про поиск настройки, diff и Apply. Счёт в CLAUDE.md: 52. Счёт подтверждён тестом registration (52 у owner, 19 у viewer) и live-check (19 у read-only токена Moonlands).
+- Вики: Example-prompts — смена настройки по новому пути, установка Chunky, скачивание мира; Security — jar требуют host:execute, ops.json и списки меняются через сервер, files.hidden. Tools, Tokens-and-permissions, Configuration и Troubleshooting уже описывали новое.
+- CHANGELOG.md 5.2.0 сведён в один текст с разделами: настройки и плагины, файлы, перезапуски и оболочка, настройка.
+- live-check: list_files с depth, pattern и grep, read_file с saveTo во временную папку (файл и папка с extract), get_server_status со startup; инструменты, которых нет у токена, пропускаются; у длинных ответов видны оба конца. Против Moonlands (WorldAPI 4.9.0) проходит: отчёт о загрузке 27,94 с, 4 предупреждения. Файловые вызовы пропущены: у read-only токена нет files:read.
+- npm run pack:mcpb собирается и проходит mcpb validate; распакованный бандл запускается, отдаёт 19 инструментов и get_server_status со startup. Установка в Claude Desktop и вызов list_files ждут владельца: нужен клик в интерфейсе и токен с files:read.
+<!-- SECTION:NOTES:END -->
