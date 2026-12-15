@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.2.1
+
+The npm package now comes straight from the release workflow through npm's trusted publishing, without a long-lived token, and its provenance links each version to the commit it was built from. Nothing changes in the server.
+
 ## 5.2.0
 
 The agent now runs the server, not only looks at it: it finds a setting and changes it after showing you the diff, installs a plugin from Modrinth, moves and downloads files, runs a shell command, and waits out a restart to tell you how the server loaded. That's 52 tools with every permission, two more than before. It needs WorldAPI 4.9.0. With an older one, the agent hears so when a tool fails, and `setup_help` links the update for your platform.
