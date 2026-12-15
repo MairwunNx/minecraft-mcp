@@ -2,32 +2,32 @@
 
 ![minecraft-mcp: пусть ИИ-агент управляет вашим сервером](https://raw.githubusercontent.com/MairwunNx/minecraft-mcp/master/media/hero.webp)
 
-[![npm](https://img.shields.io/npm/v/@mairwunnx/minecraft-mcp?logo=npm&label=npm&color=CB3837)](https://www.npmjs.com/package/@mairwunnx/minecraft-mcp) [![MCP Registry](https://img.shields.io/badge/MCP_Registry-com.mairwunnx%2Fminecraft--mcp-6E56CF)](https://registry.modelcontextprotocol.io/?q=com.mairwunnx/minecraft-mcp) [![Glama](https://glama.ai/mcp/servers/MairwunNx/minecraft-mcp/badges/score.svg)](https://glama.ai/mcp/servers/MairwunNx/minecraft-mcp) [![Release](https://img.shields.io/github/v/release/MairwunNx/minecraft-mcp?label=release)](https://github.com/MairwunNx/minecraft-mcp/releases/latest)
+[![npm](https://img.shields.io/npm/v/@mairwunnx/minecraft-mcp?logo=npm&label=npm&color=CB3837)](https://www.npmjs.com/package/@mairwunnx/minecraft-mcp) [![Release](https://img.shields.io/github/v/release/MairwunNx/minecraft-mcp?label=release)](https://github.com/MairwunNx/minecraft-mcp/releases/latest)
 
-🤖 **minecraft-mcp** даёт ИИ-агенту видеть ваш Minecraft-сервер и управлять им. Спросите Claude «кто онлайн и где они?», «почему сервер лагает?» или «раздай всем хлеб и сделай утро» — и он ответит по живым данным из вашего мира.
+minecraft-mcp — MCP-сервер, с помощью которого ИИ-агент читает Minecraft-сервер и управляет им. Спросите его «кто онлайн и где они?», и он ответит по живым данным вашего мира.
 
-Он работает рядом с вашим ИИ-клиентом — Claude Desktop, Claude Code, Cursor, VS Code или любым другим, который понимает MCP, — и говорит с [WorldAPI](https://github.com/MairwunNx/minecraft-worldapi) на сервере Paper, Fabric или NeoForge или в мире, где вы играете в одиночку. Что агенту можно, решает токен, который вы ему дадите.
+Он работает рядом с вашим ИИ-клиентом, например Claude Desktop, Claude Code, Cursor или VS Code. Он обращается к [WorldAPI](https://github.com/MairwunNx/minecraft-worldapi) на сервере Paper, Fabric или NeoForge либо в мире, в котором вы играете один. Токен, который вы ему дадите, решает, что агенту можно.
 
 [English version](https://github.com/MairwunNx/minecraft-mcp/blob/master/README.md)
 
-## Что вы получите
+## Что он умеет
 
-- 🧰 **52 инструмента** для сервера, миров, блоков, сундуков, сущностей, игроков, команд, рейтингов, рецептов, файлов сервера, логов, оболочки, Java-скриптов, а ещё для данных и действий других плагинов. Большинство принимает сразу несколько целей, поэтому агент делает меньше вызовов.
-- 🎒 **Инвентари в подробностях**: чары, прочность и эффекты каждого предмета, а ещё то, что лежит в шалкерах и мешках.
-- 📜 **Конфиги и логи**: агент находит настройку в любом файле сервера и читает консоль и любой лог. С подходящим токеном он показывает diff, меняет значение после вашего «да», сохраняет комментарии и говорит, нужна ли перезагрузка плагина или перезапуск.
-- 🧩 **Плагины с Modrinth**: попросите «поставь Chunky» — агент найдёт версию для вашего сервера, загрузит её после вашего «да», перезапустит сервер и проверит, как он загрузился.
-- 🗂️ **Файлы и оболочка**: агент перемещает, копирует и удаляет файлы, скачивает мир или папку плагина к вам на диск, а с токеном владельца выполняет команду оболочки в папке сервера.
-- 🔑 **Только то, что позволяет токен**: с токеном `viewer` агент видит 19 инструментов, которые только смотрят, а режим «только чтение» прячет всё, что меняет сервер. Поменяйте права токена — и инструменты подстроятся без перезапуска.
-- 🎮 **Одиночная игра без настройки**: с модом WorldAPI в игре minecraft-mcp сам находит открытый мир и переходит за вами из мира в мир. Спросите «на что я смотрю?» прямо во время игры.
-- 🙋 **«Я» — это вы**: укажите свой ник, и вопрос «где я?» просто сработает.
-- ⏳ **Живые события**: «скажи, когда Стив зайдёт».
-- 📣 **Discord и Telegram одной фразой**: «присылай смерти в мой Discord» или «пиши о входах в Telegram по-русски», и агент подключит их через вебхуки WorldAPI. Slack, Teams и Google Chat тоже.
-- ↩️ **Отмена**: агент смотрит на постройку, прежде чем менять её, и вернёт как было, если результат не понравится.
-- 🧭 **Настройка не встанет**: если не хватает адреса, токена или самого WorldAPI, агент скажет, в чём дело и как это исправить в игре или в админке.
-- 🛡️ **Безопасность с самого начала**: текст из игры помечен как данные, инструменты предупреждают, когда что-то разрушают, а токен никуда не утекает.
-- 🔌 **Любой клиент**: Claude Desktop в один клик или любой MCP-клиент через stdio или HTTP.
+- **52 инструмента** работают с сервером, мирами, блоками, сундуками, сущностями, игроками, командами, рейтингами, рецептами, файлами сервера, логами, оболочкой, Java-скриптами и данными с действиями других плагинов. Большинство инструментов принимает сразу несколько целей, поэтому агент делает меньше вызовов.
+- **Инвентари**: чары, прочность и эффекты зелий каждого предмета, а также содержимое шалкеров и мешков.
+- **Конфиги и логи**: агент находит настройку в любом месте папки сервера, показывает diff, меняет значение после вашего подтверждения и сохраняет комментарии. Он также говорит, нужны ли перезагрузка или перезапуск.
+- **Плагины с Modrinth**: команда «поставь Chunky» — агент находит версию для вашего сервера, загружает её после вашего подтверждения, перезапускает сервер и проверяет, что плагин загрузился.
+- **Файлы и оболочка**: агент перемещает, копирует и удаляет файлы, а также скачивает мир или папку плагина на ваш диск. С токеном владельца он выполняет команды оболочки в папке сервера.
+- **Права из токена**: токен `viewer` открывает 19 инструментов, которые только читают. Режим «только чтение» прячет все инструменты, которые что-то меняют. Новые права токена агент видит без перезапуска.
+- **Одиночная игра**: с модом WorldAPI в игре minecraft-mcp сам находит открытый мир и переходит за вами из мира в мир.
+- **Ваш ник**: укажите его один раз, и вопрос «где я?» будет относиться к вам.
+- **Живые события**: «скажи, когда Стив зайдёт».
+- **Вебхуки**: «присылай смерти в мой Discord» настраивает вебхук через WorldAPI. Telegram, Slack, Teams и Google Chat работают так же.
+- **Отмена**: агент смотрит на постройку, прежде чем её менять, и убирает поставленное, когда вы попросите.
+- **Ошибки настройки**: если не хватает адреса, токена или самого WorldAPI, агент скажет, что не так, и как это исправить.
+- **Безопасный вывод**: текст из игры, например чат и таблички, попадает к агенту как данные. Инструменты, которые что-то разрушают, предупреждают об этом, а токен не попадает в вывод.
+- **Клиенты**: Claude Desktop в один клик или любой MCP-клиент через stdio или HTTP.
 
-## Как это выглядит
+## Примеры
 
 <p align="center"><img src="https://raw.githubusercontent.com/MairwunNx/minecraft-mcp/master/media/screenshots/ru/online.gif" width="760" alt="Claude Code поверх окна Minecraft: на вопрос, кто онлайн и не лагает ли сервер, он дважды вызывает minecraft-mcp и отвечает с TPS и временем тика">
   <br><sub>Кто онлайн и не лагает ли сервер — по цифрам самого сервера</sub></p>
@@ -43,28 +43,24 @@
 
 ## Как начать
 
-1. Поставьте [WorldAPI](https://github.com/MairwunNx/minecraft-worldapi) 4.9.0 или новее на сервер Paper, Fabric или NeoForge и создайте токен командой `/worldapi token create agent`. Играете один? Положите мод WorldAPI в игру, и адрес с токеном не понадобятся: `claude mcp add minecraft -- npx -y @mairwunnx/minecraft-mcp`. Остальное — на странице [Singleplayer](https://github.com/MairwunNx/minecraft-mcp/wiki/Singleplayer).
-2. Добавьте minecraft-mcp в клиент. В Claude Desktop откройте [minecraft-mcp.mcpb](https://github.com/MairwunNx/minecraft-mcp/releases/latest/download/minecraft-mcp.mcpb). В Claude Code:
+1. Поставьте [WorldAPI](https://github.com/MairwunNx/minecraft-worldapi) 4.9.0 или новее на сервер Paper, Fabric или NeoForge и создайте токен командой `/worldapi token create agent`. Играете один? Положите мод WorldAPI в игру, и адрес с токеном не понадобятся: `claude mcp add minecraft -- npx -y @mairwunnx/minecraft-mcp`. Остальное — на странице [Singleplayer](https://github.com/MairwunNx/minecraft-mcp/wiki/Singleplayer) вики.
+2. Добавьте minecraft-mcp в клиент. В Claude Desktop откройте [minecraft-mcp.mcpb](https://github.com/MairwunNx/minecraft-mcp/releases/latest/download/minecraft-mcp.mcpb). В Claude Code выполните:
 
    ```sh
    claude mcp add minecraft -e WORLDAPI_URL=http://localhost:8110/api/v1 -e WORLDAPI_TOKEN=your-token -- npx -y @mairwunnx/minecraft-mcp
    ```
 
-3. Спросите «как дела у сервера?». Cursor, VS Code и HTTP — на странице [Installation](https://github.com/MairwunNx/minecraft-mcp/wiki/Installation) в вики (на английском).
+3. Спросите «как дела у сервера?». Cursor, VS Code и HTTP описаны на странице [Installation](https://github.com/MairwunNx/minecraft-mcp/wiki/Installation) вики (на английском).
 
 ## Попробуйте вживую
 
-Moonlands — мой хардкорный сервер с друзьями — работает на WorldAPI и открыт для чтения всем. Направьте агента туда без токена:
+Moonlands — мой хардкорный сервер с друзьями. Он работает на WorldAPI и открыт для чтения всем. Направьте агента туда без токена:
 
 ```sh
 claude mcp add moonlands -e WORLDAPI_URL=https://minecraft.mairwunnx.com/worldapi/api/v1 -- npx -y @mairwunnx/minecraft-mcp
 ```
 
-Потом спросите «кто больше всех играл на Moonlands на этой неделе?».
-
-[![Играйте на Moonlands: чистая ваниль, сложные мобы, ИИ, приваты. ru.minecraft.mairwunnx.com](https://raw.githubusercontent.com/MairwunNx/minecraft-mcp/master/media/og-adv-image.ru.png)](https://minecraft.mairwunnx.com)
-
-Адрес для игроков из России — `ru.minecraft.mairwunnx.com`, для остальных — `minecraft.mairwunnx.com`.
+Потом спросите «кто больше всех играл на Moonlands на этой неделе?». Сам сервер — на [minecraft.mairwunnx.com](https://minecraft.mairwunnx.com). Для игроков из России есть адрес `ru.minecraft.mairwunnx.com`.
 
 ## Документация
 
@@ -102,8 +98,8 @@ claude mcp add moonlands -e WORLDAPI_URL=https://minecraft.mairwunnx.com/worldap
 
 ## Раскрытие контента
 
-- 🤖 **Код от ИИ.** Большую часть кода написали ИИ-агенты.
-- 🔌 **Для ИИ-клиентов.** Он работает внутри вашего ИИ-клиента и обращается только к тому WorldAPI, который вы указали. Сам он моделей не запускает.
+- **Код от ИИ.** Большую часть кода написали ИИ-агенты.
+- **Для ИИ-клиентов.** Он работает внутри вашего ИИ-клиента и обращается только к тому WorldAPI, который вы указали. Сам он моделей не запускает.
 - Телеметрии, платных функций и рекламы нет.
 
-> 🫡 Сделал Павел Ерохин (Pavel Erokhin), он же mairwunnx.
+Автор — Павел Ерохин (Pavel Erokhin, mairwunnx).

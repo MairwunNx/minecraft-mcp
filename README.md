@@ -2,32 +2,32 @@
 
 ![minecraft-mcp: let an AI agent run your server](https://raw.githubusercontent.com/MairwunNx/minecraft-mcp/master/media/hero.webp)
 
-[![npm](https://img.shields.io/npm/v/@mairwunnx/minecraft-mcp?logo=npm&label=npm&color=CB3837)](https://www.npmjs.com/package/@mairwunnx/minecraft-mcp) [![MCP Registry](https://img.shields.io/badge/MCP_Registry-com.mairwunnx%2Fminecraft--mcp-6E56CF)](https://registry.modelcontextprotocol.io/?q=com.mairwunnx/minecraft-mcp) [![Glama](https://glama.ai/mcp/servers/MairwunNx/minecraft-mcp/badges/score.svg)](https://glama.ai/mcp/servers/MairwunNx/minecraft-mcp) [![Release](https://img.shields.io/github/v/release/MairwunNx/minecraft-mcp?label=release)](https://github.com/MairwunNx/minecraft-mcp/releases/latest)
+[![npm](https://img.shields.io/npm/v/@mairwunnx/minecraft-mcp?logo=npm&label=npm&color=CB3837)](https://www.npmjs.com/package/@mairwunnx/minecraft-mcp) [![Release](https://img.shields.io/github/v/release/MairwunNx/minecraft-mcp?label=release)](https://github.com/MairwunNx/minecraft-mcp/releases/latest)
 
-🤖 **minecraft-mcp** lets an AI agent see and run your Minecraft server. Ask Claude “who’s online and where are they?”, “why is the server lagging?”, or “give everyone bread and set the time to morning”, and it answers with real data from your world.
+minecraft-mcp is an MCP server that lets an AI agent read and run a Minecraft server. Ask it “who’s online and where are they?”, and it answers from your world’s live data.
 
-It runs next to your AI client: Claude Desktop, Claude Code, Cursor, VS Code, or anything else that speaks MCP. From there it talks to [WorldAPI](https://github.com/MairwunNx/minecraft-worldapi) on a Paper, Fabric, or NeoForge server, or in the world you play alone. The token you give it decides what the agent may do.
+It sits next to your AI client, such as Claude Desktop, Claude Code, Cursor, or VS Code. It talks to [WorldAPI](https://github.com/MairwunNx/minecraft-worldapi) on a Paper, Fabric, or NeoForge server, or in the world you play alone. The token you give it decides what the agent may do.
 
 [Русская версия](https://github.com/MairwunNx/minecraft-mcp/blob/master/README.RU.md)
 
-## What you get
+## What it does
 
-- 🧰 **52 tools** for the server, worlds, blocks, chests, entities, players, commands, leaderboards, recipes, server files, logs, the shell, Java scripts, and other plugins’ data and actions. Most take several targets at once, so the agent makes fewer calls.
-- 🎒 **Inventories in depth**: every item’s enchantments, durability, and potion effects, and what’s inside shulker boxes and bundles.
-- 📜 **Configs and logs**: the agent finds a setting anywhere in the server folder and reads the console and any log. With the right token, it shows you the diff, changes the value after your yes, keeps the comments, and tells you whether it takes a reload or a restart.
-- 🧩 **Plugins from Modrinth**: ask “install Chunky”, and the agent finds the version for your server, uploads it after your yes, restarts the server, and checks how it loaded.
-- 🗂️ **Files and the shell**: the agent moves, copies, and deletes files, downloads a world or a plugin’s folder to your disk, and with the owner’s token runs a shell command in the server folder.
-- 🔑 **Only what your token allows**: a viewer token shows 19 tools that only look, and read-only mode hides every write. Change the token’s permissions, and the tools follow without a restart.
-- 🎮 **Singleplayer, no setup**: with the WorldAPI mod in your game, minecraft-mcp finds the open world by itself and follows you from world to world. Ask “what am I looking at?” while you play.
-- 🙋 **“Me” means you**: set your player name, and “where am I?” just works.
-- ⏳ **Live events**: “tell me when Steve joins”.
-- 📣 **Discord and Telegram in one sentence**: “send deaths to my Discord” or “post joins to Telegram in Russian”, and the agent connects them through WorldAPI’s webhooks. Slack, Teams, and Google Chat too.
-- ↩️ **Undo**: the agent reads a build before it changes it, and takes back what it placed if you don’t like it.
-- 🧭 **Never stuck on setup**: when the address, the token, or WorldAPI itself is missing, the agent says what’s wrong and how to fix it, in game or in the admin panel.
-- 🛡️ **Safe by design**: game text is fenced as data, tools say when they destroy something, and the token never leaks.
-- 🔌 **Every client**: Claude Desktop in one click, or any MCP client over stdio or HTTP.
+- **52 tools** cover the server, worlds, blocks, chests, entities, players, commands, leaderboards, recipes, server files, logs, the shell, Java scripts, and the data and actions of other plugins. Most tools take several targets per call, so the agent makes fewer calls.
+- **Inventories**: enchantments, durability, and potion effects of each item, plus the contents of shulker boxes and bundles.
+- **Configs and logs**: the agent finds a setting anywhere in the server folder, shows the diff, changes the value after you confirm, and keeps the comments. It also says whether the change needs a reload or a restart.
+- **Plugins from Modrinth**: “install Chunky” finds the version for your server, uploads it after you confirm, restarts the server, and checks that it loaded.
+- **Files and the shell**: the agent moves, copies, and deletes files, and downloads a world or a plugin folder to your disk. With the owner’s token, it runs shell commands in the server folder.
+- **Permissions from the token**: a `viewer` token shows 19 tools that only read. Read-only mode hides every tool that writes. A change to the token’s permissions reaches the agent without a restart.
+- **Singleplayer**: with the WorldAPI mod in your game, minecraft-mcp finds the open world on its own and follows you from world to world.
+- **Your player name**: set it once, and “where am I?” refers to you.
+- **Live events**: “tell me when Steve joins”.
+- **Webhooks**: “send deaths to my Discord” sets up a webhook through WorldAPI. Telegram, Slack, Teams, and Google Chat work the same way.
+- **Undo**: the agent reads a build before it changes it, and it removes what it placed when you ask.
+- **Setup errors**: if the address, the token, or WorldAPI is missing, the agent says what is wrong and how to fix it.
+- **Safe output**: game text, such as chat and signs, reaches the agent marked as data. Tools that destroy something say so, and the token never appears in the output.
+- **Clients**: Claude Desktop in one click, or any MCP client over stdio or HTTP.
 
-## See it work
+## Examples
 
 <p align="center"><img src="https://raw.githubusercontent.com/MairwunNx/minecraft-mcp/master/media/screenshots/en/online.gif" width="760" alt="Claude Code over a Minecraft window, asked who’s online and whether the server lags: it calls minecraft-mcp twice and answers with TPS and tick time">
   <br><sub>Who’s online and whether the server lags, from the server’s own numbers</sub></p>
@@ -44,7 +44,7 @@ It runs next to your AI client: Claude Desktop, Claude Code, Cursor, VS Code, or
 ## Get started
 
 1. Install [WorldAPI](https://github.com/MairwunNx/minecraft-worldapi) 4.9.0 or newer on your Paper, Fabric, or NeoForge server, and make a token with `/worldapi token create agent`. Playing alone? Put the WorldAPI mod in your game and skip the address and the token: `claude mcp add minecraft -- npx -y @mairwunnx/minecraft-mcp`. The [Singleplayer](https://github.com/MairwunNx/minecraft-mcp/wiki/Singleplayer) page has the rest.
-2. Add minecraft-mcp to your client. In Claude Desktop, open [minecraft-mcp.mcpb](https://github.com/MairwunNx/minecraft-mcp/releases/latest/download/minecraft-mcp.mcpb). In Claude Code:
+2. Add minecraft-mcp to your client. In Claude Desktop, open [minecraft-mcp.mcpb](https://github.com/MairwunNx/minecraft-mcp/releases/latest/download/minecraft-mcp.mcpb). In Claude Code, run:
 
    ```sh
    claude mcp add minecraft -e WORLDAPI_URL=http://localhost:8110/api/v1 -e WORLDAPI_TOKEN=your-token -- npx -y @mairwunnx/minecraft-mcp
@@ -60,9 +60,7 @@ Moonlands, my hard survival server with friends, runs WorldAPI and lets anyone r
 claude mcp add moonlands -e WORLDAPI_URL=https://minecraft.mairwunnx.com/worldapi/api/v1 -- npx -y @mairwunnx/minecraft-mcp
 ```
 
-Then ask “who played the most on Moonlands this week?”.
-
-[![Play on Moonlands: pure vanilla, hard mobs, AI, claims. minecraft.mairwunnx.com](https://raw.githubusercontent.com/MairwunNx/minecraft-mcp/master/media/og-adv-image.png)](https://minecraft.mairwunnx.com)
+Then ask “who played the most on Moonlands this week?”. The server is at [minecraft.mairwunnx.com](https://minecraft.mairwunnx.com).
 
 ## Documentation
 
@@ -100,8 +98,8 @@ Everything else lives in the [wiki](https://github.com/MairwunNx/minecraft-mcp/w
 
 ## Content disclosures
 
-- 🤖 **AI-generated code.** AI agents wrote much of the code.
-- 🔌 **For AI clients.** It runs inside your AI client and talks only to the WorldAPI you point it at. It runs no model itself.
+- **AI-generated code.** AI agents wrote much of the code.
+- **For AI clients.** It runs inside your AI client and talks only to the WorldAPI you point it at. It runs no model itself.
 - No telemetry, paid features, or ads.
 
-> 🫡 Made by Pavel Erokhin (Павел Ерохин), aka mairwunnx.
+Made by Pavel Erokhin (Павел Ерохин), aka mairwunnx.
