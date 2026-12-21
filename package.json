@@ -50,7 +50,7 @@
     "pack:mcpb": "node scripts/pack-mcpb.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "openapi-fetch": "^0.17.0",
     "yauzl": "^3.4.0",
     "zod": "^4.6.7"
