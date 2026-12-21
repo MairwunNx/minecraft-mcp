@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.2.2
+
+Dependency updates: the MCP SDK 1.32.3, TypeScript 7.1.2, and Node 26.15.1 in the Docker image. Nothing changes in how the server works.
+
 ## 5.2.1
 
 The npm package now comes straight from the release workflow through npm's trusted publishing, without a long-lived token, and its provenance links each version to the commit it was built from. Nothing changes in the server.
